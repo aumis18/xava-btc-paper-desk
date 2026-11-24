@@ -1,0 +1,368 @@
+"""Pluggable Xava chat client with a $0 deterministic fallback and a hard spend cap.
+
+Xava's API is OpenAI-compatible:
+
+- Base URL: https://xavainf.com/v1
+- Auth:     Authorization: Bearer <key>
+- Chat:     POST /v1/chat/completions
+- Catalog:  GET  /v1/models  (public, no key)
+
+A request is made ONLY when the environment variable XAVA_API_KEY is set
+and non-empty. Otherwise every call returns a caller-supplied template and
+costs $0. The spend cap defaults to $1 and is clamped so it can never exceed
+$10, even if a larger value is configured.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+DEFAULT_BASE_URL = "https://xavainf.com/v1"
+DEFAULT_MODEL = "openai/gpt-5-nano"
+# List prices from GET /v1/models on 2026-11-23, USD per 1M tokens.
+DEFAULT_INPUT_USD_PER_1M = 0.05
+DEFAULT_OUTPUT_USD_PER_1M = 0.40
+DEFAULT_SPEND_CAP_USD = 1.0
+MAX_SPEND_CAP_USD = 10.0
+# Conservative chars-per-token used only for the pre-flight estimate.
+CHARS_PER_TOKEN = 3.0
+PREFLIGHT_PADDING_TOKENS = 64
+
+# Challenge default plus a few cheap chat alternatives, in case /v1/models is offline.
+KNOWN_PRICES: dict[str, dict[str, float]] = {
+    "openai/gpt-5-nano": {"input_usd_per_1m": 0.05, "output_usd_per_1m": 0.40},
+    "openai/gpt-4o-mini": {"input_usd_per_1m": 0.075, "output_usd_per_1m": 0.30},
+    "meta/llama-3.2-3b-instruct": {"input_usd_per_1m": 0.0509, "output_usd_per_1m": 0.335},
+    "meta/llama-3.2-1b-instruct": {"input_usd_per_1m": 0.027, "output_usd_per_1m": 0.201},
+}
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def clamp_spend_cap(value: Optional[float]) -> float:
+    """Default $1; never allow a cap above $10."""
+    if value is None:
+        return DEFAULT_SPEND_CAP_USD
+    try:
+        cap = float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_SPEND_CAP_USD
+    if not math.isfinite(cap) or cap < 0:
+        return 0.0
+    return min(cap, MAX_SPEND_CAP_USD)
+
+
+def model_prices(model: str = DEFAULT_MODEL) -> dict[str, float]:
+    """Return list prices for the chosen model (baked-in defaults)."""
+    rec = KNOWN_PRICES.get(model) or KNOWN_PRICES[DEFAULT_MODEL]
+    return {
+        "model": model if model in KNOWN_PRICES else DEFAULT_MODEL,
+        "input_usd_per_1m": float(rec["input_usd_per_1m"]),
+        "output_usd_per_1m": float(rec["output_usd_per_1m"]),
+        "as_of": "2026-11-23",
+        "source": "https://xavainf.com/v1/models",
+    }
+
+
+def cost_from_tokens(
+    input_tokens: int,
+    output_tokens: int,
+    *,
+    input_usd_per_1m: float,
+    output_usd_per_1m: float,
+) -> float:
+    return (max(0, input_tokens) / 1_000_000.0) * input_usd_per_1m + (
+        max(0, output_tokens) / 1_000_000.0
+    ) * output_usd_per_1m
+
+
+def estimate_tokens(text: str) -> int:
+    if not text:
+        return 0
+    return max(1, int(math.ceil(len(text) / CHARS_PER_TOKEN)))
+
+
+def estimate_call_cost(
+    system: str,
+    user: str,
+    *,
+    expected_output_tokens: int = 256,
+    input_usd_per_1m: float = DEFAULT_INPUT_USD_PER_1M,
+    output_usd_per_1m: float = DEFAULT_OUTPUT_USD_PER_1M,
+) -> dict[str, Any]:
+    input_tokens = estimate_tokens(system) + estimate_tokens(user) + PREFLIGHT_PADDING_TOKENS
+    output_tokens = max(0, int(expected_output_tokens))
+    usd = cost_from_tokens(
+        input_tokens,
+        output_tokens,
+        input_usd_per_1m=input_usd_per_1m,
+        output_usd_per_1m=output_usd_per_1m,
+    )
+    return {
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "usd": usd,
+    }
+
+
+def estimate_cost(
+    *,
+    model: str = DEFAULT_MODEL,
+    calls_per_run: int,
+    input_tokens_per_call: int,
+    output_tokens_per_call: int,
+    runs_per_day: int = 1,
+) -> dict[str, Any]:
+    """Expected spend at list price for a run and a day. Does not call the API."""
+    prices = model_prices(model)
+    per_call = cost_from_tokens(
+        input_tokens_per_call,
+        output_tokens_per_call,
+        input_usd_per_1m=prices["input_usd_per_1m"],
+        output_usd_per_1m=prices["output_usd_per_1m"],
+    )
+    per_run = per_call * max(0, int(calls_per_run))
+    per_day = per_run * max(0, int(runs_per_day))
+    return {
+        "model": prices["model"],
+        "input_usd_per_1m": prices["input_usd_per_1m"],
+        "output_usd_per_1m": prices["output_usd_per_1m"],
+        "price_as_of": prices["as_of"],
+        "price_source": prices["source"],
+        "calls_per_run": int(calls_per_run),
+        "runs_per_day": int(runs_per_day),
+        "input_tokens_per_call": int(input_tokens_per_call),
+        "output_tokens_per_call": int(output_tokens_per_call),
+        "usd_per_call": round(per_call, 8),
+        "usd_per_run": round(per_run, 8),
+        "usd_per_day": round(per_day, 8),
+        "note": (
+            "List price only. No request is sent unless XAVA_API_KEY is set. "
+            "Xava currently has no free chat inference; the cheapest catalog top-up is $5."
+        ),
+    }
+
+
+@dataclass
+class LLMResult:
+    text: str
+    source: str  # "xava" | "template" | "template_spend_cap" | "template_error"
+    model: Optional[str] = None
+    cost_usd: float = 0.0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    error: Optional[str] = None
+    spent_usd: float = 0.0
+    cap_usd: float = DEFAULT_SPEND_CAP_USD
+
+
+@dataclass
+class SpendLedger:
+    """Append-only local spend file. Never stores the API key."""
+
+    path: Path
+    cap_usd: float = DEFAULT_SPEND_CAP_USD
+
+    def _load(self) -> dict[str, Any]:
+        if not self.path.exists():
+            return {"spent_usd": 0.0, "calls": []}
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {"spent_usd": 0.0, "calls": [], "error": "ledger_unreadable"}
+        if not isinstance(data, dict):
+            return {"spent_usd": 0.0, "calls": []}
+        data.setdefault("spent_usd", 0.0)
+        data.setdefault("calls", [])
+        return data
+
+    def spent(self) -> float:
+        try:
+            return max(0.0, float(self._load().get("spent_usd") or 0.0))
+        except (TypeError, ValueError):
+            return 0.0
+
+    def remaining(self) -> float:
+        return max(0.0, self.cap_usd - self.spent())
+
+    def can_afford(self, estimated_usd: float) -> bool:
+        return (self.spent() + max(0.0, estimated_usd)) <= self.cap_usd + 1e-12
+
+    def record(self, *, purpose: str, model: str, cost_usd: float, input_tokens: int, output_tokens: int) -> float:
+        data = self._load()
+        spent = max(0.0, float(data.get("spent_usd") or 0.0)) + max(0.0, float(cost_usd))
+        data["spent_usd"] = spent
+        calls = list(data.get("calls") or [])
+        calls.append(
+            {
+                "at": _utc_now(),
+                "purpose": purpose,
+                "model": model,
+                "cost_usd": round(float(cost_usd), 8),
+                "input_tokens": int(input_tokens),
+                "output_tokens": int(output_tokens),
+            }
+        )
+        data["calls"] = calls
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        return spent
+
+
+class XavaLLM:
+    """Chat completions against Xava, or a deterministic template if no key / cap hit."""
+
+    def __init__(
+        self,
+        *,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        model: Optional[str] = None,
+        spend_cap_usd: Optional[float] = None,
+        spend_path: Optional[Path] = None,
+        opener: Any = None,
+    ) -> None:
+        key = api_key if api_key is not None else os.environ.get("XAVA_API_KEY", "")
+        self.api_key = (key or "").strip()
+        self.base_url = (base_url or os.environ.get("XAVA_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+        self.model = model or os.environ.get("XAVA_MODEL") or DEFAULT_MODEL
+        env_cap = os.environ.get("XAVA_SPEND_CAP_USD")
+        raw_cap = spend_cap_usd if spend_cap_usd is not None else (float(env_cap) if env_cap else None)
+        self.cap_usd = clamp_spend_cap(raw_cap)
+        self.prices = model_prices(self.model)
+        # If the caller asked for an unknown model, keep their id but use default prices.
+        if self.model not in KNOWN_PRICES:
+            self.prices = {
+                **model_prices(DEFAULT_MODEL),
+                "model": self.model,
+                "source": "fallback_default_prices",
+            }
+        path = spend_path or Path(os.environ.get("XAVA_SPEND_PATH") or ".xava_spend.json")
+        self.ledger = SpendLedger(Path(path), cap_usd=self.cap_usd)
+        self._opener = opener  # injectable for tests; if set, used instead of urlopen
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.api_key)
+
+    def complete(
+        self,
+        *,
+        system: str,
+        user: str,
+        fallback: str,
+        purpose: str,
+        expected_output_tokens: int = 256,
+        timeout: float = 30.0,
+    ) -> LLMResult:
+        """Return model text, or `fallback` when the key is missing, the cap is hit, or the call fails."""
+        cap = self.cap_usd
+        spent = self.ledger.spent()
+        if not self.enabled:
+            return LLMResult(text=fallback, source="template", spent_usd=spent, cap_usd=cap)
+
+        pre = estimate_call_cost(
+            system,
+            user,
+            expected_output_tokens=expected_output_tokens,
+            input_usd_per_1m=self.prices["input_usd_per_1m"],
+            output_usd_per_1m=self.prices["output_usd_per_1m"],
+        )
+        if not self.ledger.can_afford(pre["usd"]):
+            return LLMResult(
+                text=fallback,
+                source="template_spend_cap",
+                model=self.model,
+                error="spend_cap_would_be_exceeded",
+                spent_usd=spent,
+                cap_usd=cap,
+            )
+
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": 0,
+        }
+        body = json.dumps(payload).encode("utf-8")
+        url = f"{self.base_url}/chat/completions"
+        req = urllib.request.Request(
+            url,
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+        )
+        try:
+            if self._opener is not None:
+                raw = self._opener(req, timeout=timeout)
+            else:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    raw = resp.read()
+            data = json.loads(raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw)
+        except Exception as exc:  # noqa: BLE001 — any transport failure falls back
+            return LLMResult(
+                text=fallback,
+                source="template_error",
+                model=self.model,
+                error=f"{type(exc).__name__}",
+                spent_usd=spent,
+                cap_usd=cap,
+            )
+
+        text = ""
+        try:
+            text = str(data["choices"][0]["message"]["content"] or "")
+        except (KeyError, IndexError, TypeError):
+            text = ""
+        if not text.strip():
+            return LLMResult(
+                text=fallback,
+                source="template_error",
+                model=self.model,
+                error="empty_model_content",
+                spent_usd=spent,
+                cap_usd=cap,
+            )
+
+        usage = data.get("usage") or {}
+        in_tok = int(usage.get("prompt_tokens") or usage.get("input_tokens") or pre["input_tokens"])
+        out_tok = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
+        cost = cost_from_tokens(
+            in_tok,
+            out_tok,
+            input_usd_per_1m=self.prices["input_usd_per_1m"],
+            output_usd_per_1m=self.prices["output_usd_per_1m"],
+        )
+        new_spent = self.ledger.record(
+            purpose=purpose,
+            model=self.model,
+            cost_usd=cost,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+        )
+        return LLMResult(
+            text=text.strip(),
+            source="xava",
+            model=self.model,
+            cost_usd=cost,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            spent_usd=new_spent,
+            cap_usd=cap,
+        )

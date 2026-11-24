@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xava-challenge"
+version = "0.1.0"
+description = "Two paper-only Xava Builders Challenge entries: a BTC up/down desk and a horse-picks summarizer."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+pdf = ["pypdf>=4.0"]
+
+[project.scripts]
+btcdesk = "btcdesk.cli:main"
+horsepicks = "horsepicks.cli:main"
+
+[tool.setuptools.packages.find]
+where = [".", "btc_paper_desk", "horse_picks"]
+include = ["shared*", "btcdesk*", "horsepicks*"]
+
+[tool.pytest.ini_options]
+testpaths = ["btc_paper_desk/tests", "horse_picks/tests"]
+pythonpath = [".", "btc_paper_desk", "horse_picks"]
+addopts = "-q --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning"]

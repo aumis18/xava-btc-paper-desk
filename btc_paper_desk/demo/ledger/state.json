@@ -1,0 +1,14 @@
+{
+  "STOPPED_NO_EDGE": false,
+  "edge_test": {
+    "status": "insufficient_n",
+    "min_resolved_calls": 200,
+    "interim_report_at": 25,
+    "n_resolved": 9,
+    "STOPPED_NO_EDGE": false,
+    "stop_reason": null,
+    "model_beats_market_brier": true
+  },
+  "demo": true,
+  "updated_at": "2026-11-24T03:57:07.324518+00:00"
+}

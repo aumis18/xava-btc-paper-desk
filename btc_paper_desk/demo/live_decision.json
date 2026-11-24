@@ -1,0 +1,52 @@
+{
+  "call_id": "464bfc72-1c78-4171-b513-2b54b48cefe7",
+  "kind": "live",
+  "slug": "btc-updown-15m-1795507200",
+  "window_ts": 1795507200,
+  "decided_at": "2026-11-24T08:00:00+00:00",
+  "timezone": "America/Creston",
+  "position_size_usd": 35.0,
+  "decision": "CALL_DOWN",
+  "status": "open",
+  "model_p_up": 0.1725,
+  "market_p_up": 0.72,
+  "entry_ask": 0.3,
+  "reasons": [
+    "edge_down"
+  ],
+  "model": {
+    "p_up": 0.1725,
+    "status": "ok",
+    "error": null,
+    "n_paths": 2000,
+    "steps": 15,
+    "n_returns": 79,
+    "minutes_remaining": 15.0,
+    "method": "bootstrap_log_returns",
+    "window_open": 59850.0,
+    "spot": 59850.0
+  },
+  "gates": {
+    "allowed": true,
+    "reason": "ok"
+  },
+  "paper_only": true,
+  "seconds_remaining": 900.0,
+  "spot": 59850.0,
+  "window_open": 59850.0,
+  "window_open_source": "candle_at_event_start",
+  "side_detail": {
+    "p_up": 0.1725,
+    "p_down": 0.8275,
+    "ask_up": 0.72,
+    "ask_down": 0.3,
+    "edge_up": -0.56758,
+    "edge_down": 0.5070000000000001,
+    "min_edge": 0.04,
+    "chosen_edge": 0.5070000000000001,
+    "reason": "edge_down"
+  },
+  "rationale": "Paper-only decision: CALL_DOWN. Bootstrap model P(Up)=17.2%. Market implied P(Up)=72.0%. Entry ask 30.0\u00a2 on a $35 paper ticket. Estimated edge after the documented taker fee (shares \u00d7 0.05 \u00d7 p \u00d7 (1-p)) and a 1\u00a2 buffer: 50.7\u00a2. Reasons: edge_down. This is not a live order and not a claim of edge.",
+  "rationale_source": "template",
+  "logged_at": "2026-11-24T03:57:07.323739+00:00"
+}
