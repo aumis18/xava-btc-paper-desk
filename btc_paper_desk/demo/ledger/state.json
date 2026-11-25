@@ -9,6 +9,6 @@
     "model_beats_market_brier": false
   },
   "demo": true,
-  "mode": "offline_fallback",
-  "updated_at": "2026-11-25T02:30:41.183991+00:00"
+  "mode": "xava_entry",
+  "updated_at": "2026-11-25T03:57:34.219630+00:00"
 }

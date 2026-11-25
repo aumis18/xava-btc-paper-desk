@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import sys
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -39,6 +40,11 @@ MAX_SPEND_CAP_USD = 10.0
 # Conservative chars-per-token used only for the pre-flight estimate.
 CHARS_PER_TOKEN = 3.0
 PREFLIGHT_PADDING_TOKENS = 64
+# gpt-5-nano uses ~128 reasoning tokens before visible text, so the completion
+# budget must be well above the written-word target. Cloudflare also blocks
+# Python's default urllib User-Agent (error 1010). Constrained prompts can use ~2k reasoning tokens, so the default cap is 4096.
+DEFAULT_MAX_COMPLETION_TOKENS = 4096
+DEFAULT_USER_AGENT = "xava-challenge-btcdesk/0.1"
 
 # Challenge default plus a few cheap chat alternatives, in case /v1/models is offline.
 KNOWN_PRICES: dict[str, dict[str, float]] = {
@@ -223,6 +229,61 @@ class SpendLedger:
         return spent
 
 
+
+def redact_secrets(text: str, *secrets: str) -> str:
+    """Strip API keys (and short prefixes) from a string before logging it."""
+    out = text or ""
+    for secret in secrets:
+        if not secret:
+            continue
+        out = out.replace(secret, "[REDACTED]")
+        if len(secret) >= 20:
+            out = out.replace(secret[:20], "[REDACTED]")
+    return out
+
+
+def format_request_error(exc: BaseException, *, api_key: str = "") -> str:
+    """HTTP status and a short body snippet, with secrets removed. Safe to log."""
+    if isinstance(exc, urllib.error.HTTPError):
+        try:
+            raw = exc.read()
+        except Exception:
+            raw = b""
+        try:
+            body = raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else str(raw)
+        except Exception:
+            body = ""
+        snippet = " ".join(redact_secrets(body, api_key).split())[:400]
+        reason = redact_secrets(str(getattr(exc, "reason", "") or ""), api_key)
+        msg = f"HTTPError {exc.code}"
+        if reason:
+            msg += f" {reason}"
+        if snippet:
+            msg += f": {snippet}"
+        return msg
+    return redact_secrets(f"{type(exc).__name__}: {exc}", api_key)
+
+
+def _message_text(data: dict[str, Any]) -> str:
+    """Extract visible assistant text from a chat.completions body."""
+    try:
+        message = data["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError):
+        return ""
+    content = (message or {}).get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                parts.append(str(item.get("text") or item.get("content") or ""))
+        return "".join(parts)
+    return str(content or "")
+
+
 class XavaLLM:
     """Chat completions against Xava (primary), or a deterministic template fallback."""
 
@@ -266,7 +327,7 @@ class XavaLLM:
         user: str,
         fallback: str,
         purpose: str,
-        expected_output_tokens: int = 256,
+        expected_output_tokens: int = DEFAULT_MAX_COMPLETION_TOKENS,
         timeout: float = 30.0,
     ) -> LLMResult:
         """Return model text, or `fallback` when the key is missing, the cap is hit, or the call fails."""
@@ -275,10 +336,13 @@ class XavaLLM:
         if not self.enabled:
             return LLMResult(text=fallback, source="template", spent_usd=spent, cap_usd=cap)
 
+        # Do not send temperature: openai/gpt-5-nano only accepts the default (1).
+        # Use max_completion_tokens (not max_tokens) with room for reasoning tokens.
+        max_out = max(int(expected_output_tokens or 0), DEFAULT_MAX_COMPLETION_TOKENS)
         pre = estimate_call_cost(
             system,
             user,
-            expected_output_tokens=expected_output_tokens,
+            expected_output_tokens=max_out,
             input_usd_per_1m=self.prices["input_usd_per_1m"],
             output_usd_per_1m=self.prices["output_usd_per_1m"],
         )
@@ -298,8 +362,7 @@ class XavaLLM:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "temperature": 0,
-            "max_tokens": max(1, int(expected_output_tokens)),
+            "max_completion_tokens": max_out,
         }
         body = json.dumps(payload).encode("utf-8")
         url = f"{self.base_url}/chat/completions"
@@ -311,6 +374,7 @@ class XavaLLM:
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
                 "Accept": "application/json",
+                "User-Agent": DEFAULT_USER_AGENT,
             },
         )
         try:
@@ -321,28 +385,59 @@ class XavaLLM:
                     raw = resp.read()
             data = json.loads(raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw)
         except Exception as exc:  # noqa: BLE001 — any transport failure falls back
+            err = format_request_error(exc, api_key=self.api_key)
+            print(f"Xava request failed ({purpose}): {err}", file=sys.stderr)
             return LLMResult(
                 text=fallback,
                 source="template_error",
                 model=self.model,
-                error=f"{type(exc).__name__}",
+                error=err,
                 spent_usd=spent,
                 cap_usd=cap,
             )
 
-        text = ""
+        text = _message_text(data)
+        usage = data.get("usage") or {}
+        in_tok = int(usage.get("prompt_tokens") or usage.get("input_tokens") or pre["input_tokens"])
+        out_tok = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
+        details = usage.get("completion_tokens_details") or {}
+        reasoning = details.get("reasoning_tokens")
+        finish = None
         try:
-            text = str(data["choices"][0]["message"]["content"] or "")
-        except (KeyError, IndexError, TypeError):
-            text = ""
+            finish = (data.get("choices") or [{}])[0].get("finish_reason")
+        except (IndexError, AttributeError, TypeError):
+            finish = None
         if not text.strip():
+            err = (
+                "empty_model_content"
+                + (f" finish_reason={finish}" if finish else "")
+                + (f" reasoning_tokens={reasoning}" if reasoning is not None else "")
+                + (f" completion_tokens={out_tok}" if out_tok else "")
+            )
+            print(f"Xava request failed ({purpose}): {err}", file=sys.stderr)
+            new_spent = spent
+            if in_tok or out_tok:
+                new_spent = self.ledger.record(
+                    purpose=purpose,
+                    model=self.model,
+                    cost_usd=cost_from_tokens(
+                        in_tok,
+                        out_tok,
+                        input_usd_per_1m=self.prices["input_usd_per_1m"],
+                        output_usd_per_1m=self.prices["output_usd_per_1m"],
+                    ),
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                )
             return LLMResult(
                 text=fallback,
                 source="template_error",
                 model=self.model,
-                error="empty_model_content",
-                spent_usd=spent,
+                error=err,
+                spent_usd=new_spent,
                 cap_usd=cap,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
             )
 
         usage = data.get("usage") or {}

@@ -9,6 +9,8 @@ __pycache__/
 htmlcov/
 data/
 .xava_spend.json
+xava_spend.json
+**/xava_spend.json
 .env
 .env.*
 !.env.example

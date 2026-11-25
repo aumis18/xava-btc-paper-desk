@@ -27,13 +27,13 @@ OpenAI-compatible API:
 The spend cap defaults to **$1** and cannot be set above **$10** in code.
 Every Xava call is written to a local spend ledger (the key is never stored).
 
-From the repository root:
+From the repository root (no `PYTHONPATH` required):
 
 ```bash
 export XAVA_API_KEY=xk_live_your_key   # never commit this
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk estimate-cost   # dry-run, no API call
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk demo
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m pytest
+python3 -m btcdesk estimate-cost   # dry-run, no API call
+python3 -m btcdesk demo
+python3 -m pytest
 ```
 
 `demo` has Xava write a live paper-call rationale, a summary of the frozen
@@ -48,7 +48,7 @@ filled from deterministic templates and labeled
 `MODE: offline template fallback. This is NOT the Xava Builders Challenge entry.`
 
 ```bash
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk demo --offline
+python3 -m btcdesk demo --offline
 ```
 
 If the $1 cap would be exceeded or a request fails, that call also falls back

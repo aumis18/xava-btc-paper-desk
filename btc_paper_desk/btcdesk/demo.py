@@ -14,8 +14,7 @@ from btcdesk.httputil import HttpResult
 from btcdesk.rationale import (
     findings_to_board,
     load_findings_snapshot,
-    mode_banner,
-    mode_name,
+    mode_from_sources,
     template_rationale,
     write_daily_summary,
     write_findings_brief,
@@ -152,11 +151,8 @@ def run_demo(
     data_dir.mkdir(parents=True, exist_ok=True)
 
     client = _demo_client(out_dir, offline=offline, llm=llm)
-    # If the caller passed an LLM but also asked for offline, still honor the label
-    # based on whether that client would actually call Xava.
-    forced_offline = offline or not client.enabled
-    banner = mode_banner(client, offline=forced_offline)
-    mode = mode_name(client, offline=forced_offline)
+    # Banner is assigned after the official calls, from actual sources.
+    forced_offline = bool(offline)
 
     bu = merge_config()
     start = datetime(2026, 11, 23, 10, 0, tzinfo=timezone.utc)
@@ -222,6 +218,7 @@ def run_demo(
     findings = write_findings_brief(snapshot, llm=client)
     usage_rows.append(usage_record(findings, "btc_findings_brief"))
     cost_log = aggregate_usage(usage_rows, cap_usd=client.cap_usd)
+    mode, banner = mode_from_sources(usage_rows, llm=client, offline=forced_offline)
 
     # Headline scoreboard is the frozen 21-call paper desk (the entry result).
     md_path = out_dir / "scoreboard.md"

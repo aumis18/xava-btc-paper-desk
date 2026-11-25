@@ -1,7 +1,10 @@
 # Daily summary
 
-MODE: offline template fallback. This is NOT the Xava Builders Challenge entry. The official entry uses Xava inference (model openai/gpt-5-nano at https://xavainf.com/v1) when XAVA_API_KEY is set.
+MODE: Xava Builders Challenge entry. Inference via openai/gpt-5-nano at https://xavainf.com/v1. Spend cap $1.00 (hard max $10.00). Paper only; no keys, wallets, or live bets.
 
-Paper scoreboard, n=21 resolved calls (12 wins, 9 losses), 199 skips, paper P&L $174.12 after $10.55 in documented taker fees. Model Brier 0.302 is worse than the market's 0.182 (lower is better) on these 21 resolved calls. Edge-test status: insufficient_n (21 of 200 resolved calls required). This is not evidence of an edge. No live bets were placed. As of 2026-11-24 6:05 PM MST.
+Daily scoreboard summary (as of 2026-11-24 6:05 PM MST):
+Resolved sample size: 21. n_wins=12, n_losses=9, n_skips=199, n_blocks=0. Paper PnL: 174.119338 USD; Fee drag: 10.552579 USD.
+Model Brier: 0.3018252976190476; Market Brier: 0.18238928571428573. Comparison: market Brier is lower than model Brier (market more accurate on Brier).
+Edge test: status insufficient_n (min_resolved_calls=200). interim_report_at=25; n_resolved=21; STOPPED_NO_EDGE=False; model_beats_market_brier=False.
 
-Source: template. Cost $0.00000000.
+Source: xava. Cost $0.00105115.

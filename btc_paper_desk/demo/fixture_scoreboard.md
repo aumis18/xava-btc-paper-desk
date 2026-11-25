@@ -14,7 +14,7 @@ This scoreboard does not claim an edge unless the edge test has passed at the re
 
 ## Daily summary
 
-MODE: offline template fallback. This is NOT the Xava Builders Challenge entry. The official entry uses Xava inference (model openai/gpt-5-nano at https://xavainf.com/v1) when XAVA_API_KEY is set.
+MODE: Xava Builders Challenge entry. Inference via openai/gpt-5-nano at https://xavainf.com/v1. Spend cap $1.00 (hard max $10.00). Paper only; no keys, wallets, or live bets.
 
 Fixture decide-path only (not the published 21-call paper scoreboard).
 

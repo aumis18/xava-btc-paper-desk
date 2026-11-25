@@ -24,9 +24,9 @@
       "model_beats_market_brier": true
     }
   },
-  "daily_summary": "MODE: offline template fallback. This is NOT the Xava Builders Challenge entry. The official entry uses Xava inference (model openai/gpt-5-nano at https://xavainf.com/v1) when XAVA_API_KEY is set.\n\nFixture decide-path only (not the published 21-call paper scoreboard).\n",
+  "daily_summary": "MODE: Xava Builders Challenge entry. Inference via openai/gpt-5-nano at https://xavainf.com/v1. Spend cap $1.00 (hard max $10.00). Paper only; no keys, wallets, or live bets.\n\nFixture decide-path only (not the published 21-call paper scoreboard).\n",
   "run_decision": {
-    "call_id": "c1578422-e5b9-4006-bea0-56af6ab74512",
+    "call_id": "741fb9d0-8498-402d-8881-f90181269e43",
     "kind": "live",
     "slug": "btc-updown-15m-1795507200",
     "window_ts": 1795507200,
@@ -73,9 +73,9 @@
       "chosen_edge": 0.5070000000000001,
       "reason": "edge_down"
     },
-    "rationale": "Paper-only decision: CALL_DOWN. Bootstrap model P(Up)=17.2%. Market implied P(Up)=72.0%. Entry ask 30.0\u00a2 on a $35 paper ticket. Estimated edge after the documented taker fee (shares \u00d7 0.05 \u00d7 p \u00d7 (1-p)) and a 1\u00a2 buffer: 50.7\u00a2. Reasons: edge_down. This is not a live order and not a claim of edge.",
-    "rationale_source": "template",
-    "rationale_cost_usd": 0.0,
-    "logged_at": "2026-11-25T02:30:41.182522+00:00"
+    "rationale": "Rationale: edge_down signal chosen (chosen_edge 0.507) supports CALL_DOWN. Entry_ask 0.3; position_size_usd 35; seconds_remaining 900; spot/window_open 59850. Model_p_up 0.1725 and market_p_up 0.72; edge_down remains the deciding factor. This is a paper-only call; no real funds, and fees are not charged in this test.",
+    "rationale_source": "xava",
+    "rationale_cost_usd": 0.0011787000000000002,
+    "logged_at": "2026-11-25T03:56:49.783241+00:00"
   }
 }

@@ -44,12 +44,12 @@ over 500 markets found no edge (34.6% hit rate vs a 35.0¢ break-even).
 
 ## How to run the official entry
 
-The only required secret is `XAVA_API_KEY`. From the repository root:
+The only required secret is `XAVA_API_KEY`. From the repository root (no `PYTHONPATH` required):
 
 ```bash
 export XAVA_API_KEY=xk_live_your_key   # never commit this
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk estimate-cost
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk demo
+python3 -m btcdesk estimate-cost
+python3 -m btcdesk demo
 ```
 
 `estimate-cost` is a dry-run and does not call Xava. `demo` writes:
@@ -71,21 +71,22 @@ export XAVA_BASE_URL=https://xavainf.com/v1
 To snapshot a live window (still paper, still public data only):
 
 ```bash
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk run --data-dir data/btc_paper_desk
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk settle --data-dir data/btc_paper_desk
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk scoreboard --data-dir data/btc_paper_desk
+python3 -m btcdesk run --data-dir data/btc_paper_desk
+python3 -m btcdesk settle --data-dir data/btc_paper_desk
+python3 -m btcdesk scoreboard --data-dir data/btc_paper_desk
 ```
 
 ## Offline fallback (not the entry)
 
 ```bash
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk demo --offline
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m pytest btc_paper_desk/tests
+python3 -m btcdesk demo --offline
+python3 -m pytest btc_paper_desk/tests
 ```
 
-The committed files under `demo/` were generated with `--offline` so this
-repository can be inspected without a key. Every file is labeled
-`This is NOT the Xava Builders Challenge entry.`
+The committed files under `demo/` are from the official Xava run
+(8:57 PM MST on 24 November 2026). They are labeled
+`MODE: Xava Builders Challenge entry`. Re-run with `--offline` to get the
+template fallback, which is labeled as not the entry.
 
 If the key is unset, the cap would be exceeded, or a request fails, that
 call uses the built-in template and continues at $0.
@@ -95,10 +96,13 @@ call uses the built-in template and continues at $0.
 Default model `openai/gpt-5-nano` at **$0.05 / 1M input** and
 **$0.40 / 1M output** (list, 23 November 2026, `https://xavainf.com/v1/models`).
 
-A dry-run of the official demo (3 Xava calls: one rationale, one summary,
-one findings brief) is saved at [`demo/cost_estimate.json`](demo/cost_estimate.json).
-It is well under the default $1 cap. There is still **no free inference** —
-a paid Xava key and credits are required before any of this is actually billed.
+The official demo's actual spend is in [`demo/cost_log.json`](demo/cost_log.json):
+**$0.00371960** for 3 calls (1,424 input + 9,121 output tokens, including
+reasoning). A pre-run dry-run lives at
+[`demo/cost_estimate.json`](demo/cost_estimate.json) and understates reasoning
+tokens. Both are well under the default $1 cap. There is still **no free
+inference** — a paid Xava key and credits are required before any of this is
+actually billed.
 
 ## Paper-only disclaimer
 

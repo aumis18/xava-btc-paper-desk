@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
+import urllib.error
 from datetime import datetime, timezone
+from io import BytesIO
 from pathlib import Path
 
 from btcdesk.httputil import HttpResult
@@ -16,7 +21,13 @@ from btcdesk.rationale import (
 )
 from btcdesk.runner import decide, run_once
 from btcdesk.scoreboard import build_scoreboard
-from shared.xava_llm import MAX_SPEND_CAP_USD, XavaLLM, clamp_spend_cap
+from shared.xava_llm import (
+    DEFAULT_MAX_COMPLETION_TOKENS,
+    DEFAULT_USER_AGENT,
+    MAX_SPEND_CAP_USD,
+    XavaLLM,
+    clamp_spend_cap,
+)
 
 
 def test_clamp_never_exceeds_ten():
@@ -262,3 +273,111 @@ def test_decide_and_run_once_offline(tmp_path: Path):
     assert result["decision"]["rationale_source"] == "template"
     assert result["scoreboard"]["n_open"] == 1
     assert "n=" in result["daily_summary"] or "resolved" in result["daily_summary"]
+
+
+def _header(req, name: str) -> str:
+    # urllib title-cases headers, e.g. "User-agent"
+    for key, value in req.header_items():
+        if key.lower() == name.lower():
+            return value
+    return req.headers.get(name) or req.headers.get(name.title()) or ""
+
+
+def test_request_shape_is_cloudflare_and_nano_safe(tmp_path: Path):
+    seen = {}
+
+    def opener(req, timeout=30):
+        seen["ua"] = _header(req, "User-Agent")
+        seen["payload"] = json.loads(req.data.decode("utf-8"))
+        return json.dumps({
+            "choices": [{"message": {"content": "ok"}}],
+            "usage": {"prompt_tokens": 8, "completion_tokens": 4},
+        }).encode()
+
+    llm = XavaLLM(api_key="xk_test_not_real", spend_path=tmp_path / "s.json", spend_cap_usd=1.0, opener=opener)
+    result = llm.complete(system="s", user="u", fallback="NO", purpose="test", expected_output_tokens=160)
+    assert result.source == "xava"
+    assert seen["ua"] == DEFAULT_USER_AGENT
+    assert "Python-urllib" not in seen["ua"]
+    payload = seen["payload"]
+    assert payload["max_completion_tokens"] == DEFAULT_MAX_COMPLETION_TOKENS
+    assert "temperature" not in payload
+    assert "max_tokens" not in payload
+
+
+def test_httperror_snippet_is_logged_without_the_key(tmp_path: Path):
+    secret = "xk_test_secret_value_not_real"
+
+    def opener(req, timeout=30):
+        raise urllib.error.HTTPError(
+            req.full_url,
+            403,
+            "Forbidden",
+            hdrs=None,
+            fp=BytesIO(b'{"title":"Error 1010: Access denied","detail":"browser_signature_banned"}'),
+        )
+
+    llm = XavaLLM(api_key=secret, spend_path=tmp_path / "s.json", spend_cap_usd=1.0, opener=opener)
+    result = llm.complete(system="s", user="u", fallback="TEMPLATE_OK", purpose="test")
+    assert result.source == "template_error"
+    assert result.text == "TEMPLATE_OK"
+    assert result.error and "403" in result.error and "1010" in result.error
+    assert secret not in (result.error or "")
+    assert secret[:20] not in (result.error or "")
+
+
+def test_demo_banner_follows_actual_sources_on_error(tmp_path: Path):
+    def opener(req, timeout=30):
+        raise urllib.error.HTTPError(
+            req.full_url,
+            403,
+            "Forbidden",
+            hdrs=None,
+            fp=BytesIO(b'{"title":"Error 1010"}'),
+        )
+
+    llm = XavaLLM(api_key="xk_test_not_real", spend_path=tmp_path / "s.json", spend_cap_usd=1.0, opener=opener)
+    result = run_demo(tmp_path / "out", llm=llm)
+    assert result["mode"] == "offline_fallback"
+    assert "NOT the Xava Builders Challenge entry" in result["banner"]
+    assert result["cost_log"]["n_xava_calls"] == 0
+    summary = Path(result["summary_path"]).read_text(encoding="utf-8")
+    assert "NOT the Xava Builders Challenge entry" in summary
+    assert "Xava Builders Challenge entry." not in summary.split("NOT the Xava Builders Challenge entry")[0] or "NOT the" in result["banner"]
+
+
+def test_cli_runs_from_repo_root_without_pythonpath():
+    repo = Path(__file__).resolve().parents[2]
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    proc = subprocess.run(
+        [sys.executable, "-m", "btcdesk", "estimate-cost"],
+        cwd=str(repo),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "demo_run" in proc.stdout
+
+
+def test_empty_content_records_usage_and_falls_back(tmp_path: Path):
+    def opener(req, timeout=30):
+        return json.dumps({
+            "choices": [{"message": {"content": ""}, "finish_reason": "length"}],
+            "usage": {
+                "prompt_tokens": 20,
+                "completion_tokens": 1500,
+                "completion_tokens_details": {"reasoning_tokens": 1500},
+            },
+        }).encode()
+
+    llm = XavaLLM(api_key="xk_test_not_real", spend_path=tmp_path / "s.json", spend_cap_usd=1.0, opener=opener)
+    result = llm.complete(system="s", user="u", fallback="TEMPLATE_OK", purpose="test")
+    assert result.source == "template_error"
+    assert result.text == "TEMPLATE_OK"
+    assert "empty_model_content" in (result.error or "")
+    assert "length" in (result.error or "")
+    assert result.output_tokens == 1500
+    assert result.spent_usd > 0

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from btcdesk import ledger
 from btcdesk.config import merge_config
-from btcdesk.rationale import cost_estimate, mode_banner
+from btcdesk.rationale import cost_estimate, mode_from_sources
 from btcdesk.report import format_scoreboard_md, write_report
 from btcdesk.scoreboard import build_scoreboard
 from btcdesk.settle import settle_open_calls
@@ -88,8 +88,9 @@ def main(argv: list[str] | None = None) -> int:
         from shared.xava_llm import XavaLLM
 
         llm = XavaLLM()
-        print(mode_banner(llm), file=sys.stderr)
         result = run_once(data_dir, bu, settle_after=not args.no_settle, llm=llm)
+        mode, banner = mode_from_sources(result.get("cost_log", {}).get("calls") or [], llm=llm)
+        print(banner, file=sys.stderr)
         d = result["decision"]
         print(f"slug={d.get('slug')} decision={d.get('decision')} status={d.get('status')}")
         print(f"model_p_up={d.get('model_p_up')} market_p_up={d.get('market_p_up')} entry_ask={d.get('entry_ask')}")
@@ -120,13 +121,15 @@ def main(argv: list[str] | None = None) -> int:
         from shared.xava_llm import XavaLLM, aggregate_usage, usage_record
 
         llm = XavaLLM()
-        print(mode_banner(llm), file=sys.stderr)
         summary = write_daily_summary(board, llm=llm)
+        usage = aggregate_usage([usage_record(summary, "btc_daily_summary")], cap_usd=llm.cap_usd)
+        _mode, banner = mode_from_sources(usage.get("calls") or [], llm=llm)
+        print(banner, file=sys.stderr)
         md, js = write_report(data_dir, args.out_dir, edge_test_cfg=bu.get("edge_test") or {}, summary=summary.text)
         print(format_scoreboard_md(board, summary=summary.text))
         print(f"report_md={md}")
         print(f"report_json={js}")
-        print(format_cost_log(aggregate_usage([usage_record(summary, "btc_daily_summary")], cap_usd=llm.cap_usd)), end="")
+        print(format_cost_log(usage), end="")
         return 0
     return 2
 

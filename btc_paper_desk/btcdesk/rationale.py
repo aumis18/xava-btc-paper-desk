@@ -64,6 +64,7 @@ def entry_banner(llm: XavaLLM) -> str:
 
 
 def mode_banner(llm: XavaLLM, *, offline: bool = False) -> str:
+    """Preview only (key present or not). Prefer mode_from_sources after calls."""
     if offline or not llm.enabled:
         return OFFLINE_BANNER
     return entry_banner(llm)
@@ -73,6 +74,41 @@ def mode_name(llm: XavaLLM, *, offline: bool = False) -> str:
     if offline or not llm.enabled:
         return "offline_fallback"
     return "xava_entry"
+
+
+OFFICIAL_PURPOSES = ("btc_call_rationale", "btc_daily_summary", "btc_findings_brief")
+
+
+def mode_from_sources(
+    records: list[dict[str, Any]] | None,
+    *,
+    llm: XavaLLM | None = None,
+    offline: bool = False,
+) -> tuple[str, str]:
+    """Choose the MODE banner from actual call sources, not from key presence."""
+    if offline:
+        return "offline_fallback", OFFLINE_BANNER
+    rows = [r for r in (records or []) if r.get("purpose") in OFFICIAL_PURPOSES]
+    if not rows:
+        if llm is None or not llm.enabled:
+            return "offline_fallback", OFFLINE_BANNER
+        return "offline_fallback", OFFLINE_BANNER
+    n_xava = sum(1 for r in rows if r.get("source") == "xava")
+    errors = [str(r.get("error")) for r in rows if r.get("error")]
+    err_bit = (" Last errors: " + "; ".join(errors[:3]) + ".") if errors else ""
+    if n_xava == len(rows) and n_xava > 0:
+        banner = entry_banner(llm) if llm is not None else (
+            "MODE: Xava Builders Challenge entry. Paper only; no keys, wallets, or live bets."
+        )
+        return "xava_entry", banner
+    if n_xava == 0:
+        return "offline_fallback", OFFLINE_BANNER + err_bit
+    mixed = (
+        f"MODE: incomplete Xava run ({n_xava}/{len(rows)} official calls used Xava). "
+        "This is NOT a complete Xava Builders Challenge entry until all official "
+        f"calls use Xava inference.{err_bit}"
+    )
+    return "mixed_fallback", mixed
 
 
 def load_findings_snapshot(path: Path | None = None) -> dict[str, Any]:
