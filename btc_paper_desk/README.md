@@ -1,11 +1,16 @@
 # BTC honest paper desk
 
-A cut-down, standalone paper desk for 15-minute Bitcoin Up/Down markets.
+A cut-down, standalone paper desk for 15-minute Bitcoin Up/Down markets, and
+the **single** Xava Builders Challenge entry in this repository.
+
 It reads public Polymarket Gamma prices and public BTC spot/candles only.
 It never sends an order, never holds a wallet, and never signs anything.
 
 Decisions are `CALL_UP`, `CALL_DOWN`, `SKIP`, or `BLOCK`. `BUY` is not in
-the vocabulary.
+the vocabulary. Size is a flat $35 and does not grow with a score.
+
+**Xava inference is the official entry.** Template output is an offline
+fallback only and is labeled as not the entry.
 
 ## What it does
 
@@ -22,26 +27,46 @@ the vocabulary.
    positive average realized edge.
 5. Settle from Polymarket resolution, falling back to BTC candles.
 6. Print an honest scoreboard: wins, losses, skips, fee drag, paper P&L,
-   and Brier vs the market. The optional language model writes a
-   plain-English rationale and a daily summary that must state the sample
-   size and must not claim an edge early.
+   and Brier vs the market.
+7. When `XAVA_API_KEY` is set, Xava (`openai/gpt-5-nano`) writes the call
+   rationale, the daily summary, and a findings brief that must state the
+   sample size, compare model vs market Brier, and must not claim an edge
+   early. It also reports the frozen 5-minute longshot no-edge result.
 
 At a 50¢ price, a $35 paper ticket is charged **$0.875** in fees under the
 documented formula.
 
-## How to run free mode
+Frozen paper snapshot used by the official demo (as of 6:05 PM MST on
+24 November 2026): **21 resolved calls, 12 wins / 9 losses, paper P&L
++$174.12 after $10.55 in logged fees.** Model Brier 0.302 vs market Brier
+0.182 (the market is better calibrated). A separate 5-minute longshot test
+over 500 markets found no edge (34.6% hit rate vs a 35.0¢ break-even).
 
-From the repository root (no API key, no network required for `demo`):
+## How to run the official entry
+
+The only required secret is `XAVA_API_KEY`. From the repository root:
 
 ```bash
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk demo
+export XAVA_API_KEY=xk_live_your_key   # never commit this
 PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk estimate-cost
-PYTHONPATH=".:btc_paper_desk:horse_picks" python -m pytest btc_paper_desk/tests
+PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk demo
 ```
 
-Demo output is written under `btc_paper_desk/demo/` (`scoreboard.md`,
-`daily_summary.md`, `live_decision.json`, and a fixture ledger). The
-committed demo uses templates only.
+`estimate-cost` is a dry-run and does not call Xava. `demo` writes:
+
+- `demo/scoreboard.md` and `demo/daily_summary.md` — the frozen 21-call paper board
+- `demo/findings.md` — the 15-minute board plus the 5-minute longshot brief
+- `demo/live_decision.json` — one offline decide-path paper call
+- `demo/cost_log.json` — per-call tokens and USD, under the $1 cap
+- `demo/fixture_scoreboard.md` — the small fixture ledger, not the published board
+
+Optional overrides (all have defaults):
+
+```bash
+export XAVA_MODEL=openai/gpt-5-nano
+export XAVA_SPEND_CAP_USD=1.0          # default; hard-capped at $10 in code
+export XAVA_BASE_URL=https://xavainf.com/v1
+```
 
 To snapshot a live window (still paper, still public data only):
 
@@ -51,32 +76,32 @@ PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk settle --data-dir da
 PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk scoreboard --data-dir data/btc_paper_desk
 ```
 
-## How to enable Xava
+## Offline fallback (not the entry)
 
 ```bash
-export XAVA_API_KEY=xk_live_your_key
-export XAVA_MODEL=openai/gpt-5-nano          # default
-export XAVA_SPEND_CAP_USD=1.0                # default; hard-capped at $10 in code
-export XAVA_BASE_URL=https://xavainf.com/v1  # default
-python -m btcdesk run --data-dir data/btc_paper_desk
+PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk demo --offline
+PYTHONPATH=".:btc_paper_desk:horse_picks" python -m pytest btc_paper_desk/tests
 ```
 
-If the key is unset, the cap would be exceeded, or the request fails, the
-desk uses the built-in template and continues at $0 for that call.
+The committed files under `demo/` were generated with `--offline` so this
+repository can be inspected without a key. Every file is labeled
+`This is NOT the Xava Builders Challenge entry.`
+
+If the key is unset, the cap would be exceeded, or a request fails, that
+call uses the built-in template and continues at $0.
 
 ## Cost estimate
 
 Default model `openai/gpt-5-nano` at **$0.05 / 1M input** and
 **$0.40 / 1M output** (list, 23 November 2026, `https://xavainf.com/v1/models`).
 
-Scenario: 10 call rationales (~350 input / 160 output tokens each) plus one
-daily summary (~400 / 220) per day ≈ **$0.0009 / day**. The default $1 cap
-would cover thousands of days at that rate. There is still **no free
-inference** — a paid Xava key and credits are required before any of this
-is actually billed.
+A dry-run of the official demo (3 Xava calls: one rationale, one summary,
+one findings brief) is saved at [`demo/cost_estimate.json`](demo/cost_estimate.json).
+It is well under the default $1 cap. There is still **no free inference** —
+a paid Xava key and credits are required before any of this is actually billed.
 
 ## Paper-only disclaimer
 
-This is a study tool. A short fixture scoreboard is not evidence of an edge.
+This is a study tool. A short paper scoreboard is not evidence of an edge.
 The edge test needs 200 resolved paper calls, and even a passing test would
 still be paper only. Do not connect this to a funded account.

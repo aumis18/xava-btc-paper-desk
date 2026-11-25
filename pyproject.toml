@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "xava-challenge"
 version = "0.1.0"
-description = "Two paper-only Xava Builders Challenge entries: a BTC up/down desk and a horse-picks summarizer."
+description = "Xava Builders Challenge entry: a paper-only BTC up/down desk with an honest scoreboard."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

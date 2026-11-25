@@ -1,71 +1,65 @@
-# Xava Builders Challenge entries (paper only)
+# Honest BTC Paper Desk (Xava Builders Challenge)
 
-Two small, standalone entries for the [Xava Inference builders challenge](https://xavainf.com/builders-challenge).
+This repository's **single** [Xava Inference builders challenge](https://xavainf.com/builders-challenge)
+entry is the paper-only Bitcoin up/down desk in [`btc_paper_desk/`](btc_paper_desk/).
 The build window closes **7 AM MST / 14:00 UTC on 7 December 2026**.
 
-This repository is paper research software. It does **not** place bets, hold
-keys or wallets, or sign transactions. Inference is optional and off by
-default.
+Xava inference is the official entry path. A template mode exists only as an
+offline fallback and is **not** the entry.
 
-| Entry | Folder | What it does |
-| --- | --- | --- |
-| 1. BTC honest paper desk | [`btc_paper_desk/`](btc_paper_desk/) | Public Polymarket + BTC prices, a bootstrap model, `CALL_UP` / `CALL_DOWN` / `SKIP`, and an honest scoreboard (fees, losses, skips, Brier vs the market). |
-| 2. Horse-picks summarizer | [`horse_picks/`](horse_picks/) | Matches a race card to a generic NYRA rulebook, lists which rules fire, and locks paper $2 win picks — or **no-play**. |
+The `horse_picks/` folder is leftover research software and is **not** entered
+(one entry per person).
 
-## Free mode (default, $0)
+This is paper research software. It does **not** place bets, hold keys or
+wallets, or sign transactions.
 
-Neither entry calls Xava unless the environment variable `XAVA_API_KEY` is set.
-Without it, a deterministic template fills in rationales and reasons, and
-everything still runs.
+## Official entry (needs `XAVA_API_KEY` only)
 
-```bash
-python -m pytest
-python -m btcdesk demo
-python -m horsepicks demo
-python -m btcdesk estimate-cost
-python -m horsepicks estimate-cost
-```
-
-Run the modules from the repository root with `PYTHONPATH` including `.`,
-`btc_paper_desk`, and `horse_picks` (pytest is already configured that way).
-
-## Enabling Xava (optional, paid)
-
-Xava's public catalog (`GET https://xavainf.com/v1/models`) lists **no free
-chat models**. Inference uses the OpenAI-compatible API:
+Xava's public catalog lists no free chat models. The entry uses the
+OpenAI-compatible API:
 
 - Base URL: `https://xavainf.com/v1`
 - Auth: `Authorization: Bearer $XAVA_API_KEY`
 - Chat: `POST /v1/chat/completions`
+- Model: **`openai/gpt-5-nano`** at **$0.05 / 1M input** and **$0.40 / 1M output**
+  tokens (list, 23 November 2026, `https://xavainf.com/v1/models`)
 
-Default model: **`openai/gpt-5-nano`**, list price as of 23 November 2026
-**$0.05 / 1M input tokens** and **$0.40 / 1M output tokens**
-(source: `https://xavainf.com/v1/models`).
+The spend cap defaults to **$1** and cannot be set above **$10** in code.
+Every Xava call is written to a local spend ledger (the key is never stored).
+
+From the repository root:
 
 ```bash
 export XAVA_API_KEY=xk_live_your_key   # never commit this
-export XAVA_SPEND_CAP_USD=1.0          # default $1; code will not allow more than $10
-python -m btcdesk run --data-dir data/btc_paper_desk
-python -m horsepicks run --card path/to/card.txt --out data/horse_picks/picks.csv
+PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk estimate-cost   # dry-run, no API call
+PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk demo
+PYTHONPATH=".:btc_paper_desk:horse_picks" python -m pytest
 ```
 
-If the key is missing, the cap would be exceeded, or the request fails, the
-code falls back to the template and continues. A local spend ledger records
-USD spent; it never stores the key.
+`demo` has Xava write a live paper-call rationale, a summary of the frozen
+21-call scoreboard, and a findings brief that also covers the 5-minute
+longshot no-edge result. A committed dry-run of the token/USD estimate lives
+at [`btc_paper_desk/demo/cost_estimate.json`](btc_paper_desk/demo/cost_estimate.json).
 
-Expected spend at list price, if the key *were* set:
+## Offline fallback (not the entry)
 
-- BTC desk: about **$0.0009 / day** (10 call rationales + 1 daily summary).
-- Horse picks: about **$0.0010 / day** (one card extract + reasons for 9 races).
+If `XAVA_API_KEY` is unset, or you pass `--offline`, the same artifacts are
+filled from deterministic templates and labeled
+`MODE: offline template fallback. This is NOT the Xava Builders Challenge entry.`
 
-Both are far under the default $1 cap. There is still no way to actually call
-the API without buying credits (Xava's smallest public top-up is $5). See
-each entry README for the estimator output.
+```bash
+PYTHONPATH=".:btc_paper_desk:horse_picks" python -m btcdesk demo --offline
+```
+
+If the $1 cap would be exceeded or a request fails, that call also falls back
+to the template and the desk continues.
 
 ## Paper-only disclaimer
 
 These tools log paper decisions for study. They are not betting systems, not
-financial advice, and not evidence of an edge until a stated sample-size test
-says so. Do not point them at a funded exchange or wagering account.
+financial advice, and not evidence of an edge until a 200-call test says so.
+Do not point them at a funded exchange or wagering account.
 
-Draft social posts (not published) live in [`drafts/x_posts.md`](drafts/x_posts.md).
+Submission copy and a ≤2-minute demo script:
+[`drafts/submission.md`](drafts/submission.md).
+Draft social posts (not published): [`drafts/x_posts.md`](drafts/x_posts.md).

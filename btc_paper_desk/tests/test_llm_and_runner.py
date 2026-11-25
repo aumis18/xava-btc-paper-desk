@@ -5,7 +5,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from btcdesk.httputil import HttpResult
-from btcdesk.rationale import cost_estimate, template_daily_summary, write_daily_summary, write_rationale
+from btcdesk.demo import run_demo
+from btcdesk.rationale import (
+    cost_estimate,
+    estimate_demo_cost,
+    template_daily_summary,
+    template_findings_brief,
+    write_daily_summary,
+    write_rationale,
+)
 from btcdesk.runner import decide, run_once
 from btcdesk.scoreboard import build_scoreboard
 from shared.xava_llm import MAX_SPEND_CAP_USD, XavaLLM, clamp_spend_cap
@@ -110,6 +118,96 @@ def test_cost_estimate_positive_and_tiny():
     assert est["input_usd_per_1m"] == 0.05
     assert est["output_usd_per_1m"] == 0.40
     assert 0 < est["usd_per_day"] < 0.05
+    assert est["spend_cap_usd"] == 1.0
+    assert est["max_spend_cap_usd"] == 10.0
+    demo = est["demo_run"]
+    assert demo["n_calls"] == 3
+    assert 0 < demo["usd"] < 0.05
+    purposes = [c["purpose"] for c in demo["calls"]]
+    assert purposes == ["btc_call_rationale", "btc_daily_summary", "btc_findings_brief"]
+    assert "no request is sent" in demo["note"].lower()
+
+
+def test_estimate_demo_cost_is_dry_run(monkeypatch):
+    called = {"n": 0}
+
+    def boom(*args, **kwargs):
+        called["n"] += 1
+        raise AssertionError("estimate must not open the network")
+
+    monkeypatch.setattr("urllib.request.urlopen", boom)
+    est = estimate_demo_cost()
+    assert called["n"] == 0
+    assert est["input_tokens"] > 0 and est["output_tokens"] > 0
+    assert est["usd"] == est["calls"][0]["usd"] + est["calls"][1]["usd"] + est["calls"][2]["usd"]
+
+
+def test_findings_brief_template_is_honest():
+    from btcdesk.rationale import load_findings_snapshot
+
+    text = template_findings_brief(load_findings_snapshot())
+    assert "21" in text and "12 wins" in text and "9 losses" in text
+    assert "174.12" in text
+    assert "worse than" in text and "better calibrated" in text
+    assert "0.302" in text and "0.182" in text
+    assert "500" in text and "34.6%" in text
+    assert "no edge" in text
+    assert "not evidence of an edge" in text.lower() or "not the same as" in text.lower() or "not evidence" in text.lower()
+
+
+def test_demo_offline_is_labeled_not_the_entry(tmp_path, monkeypatch):
+    monkeypatch.delenv("XAVA_API_KEY", raising=False)
+    result = run_demo(tmp_path, offline=True)
+    assert result["mode"] == "offline_fallback"
+    assert "NOT the Xava Builders Challenge entry" in result["banner"]
+    assert result["cost_log"]["usd"] == 0
+    assert result["cost_log"]["n_calls"] == 3
+    assert result["scoreboard"]["n_resolved"] == 21
+    assert result["scoreboard"]["n_wins"] == 12
+    assert result["scoreboard"]["n_losses"] == 9
+    summary = Path(result["summary_path"]).read_text(encoding="utf-8")
+    findings = Path(result["findings_path"]).read_text(encoding="utf-8")
+    board = Path(result["scoreboard_path"]).read_text(encoding="utf-8")
+    for doc in (summary, findings, board):
+        assert "NOT the Xava Builders Challenge entry" in doc
+    assert "21" in findings and "no edge" in findings.lower()
+    assert (tmp_path / "cost_log.json").is_file()
+
+
+def test_demo_xava_primary_records_cost_log(tmp_path):
+    def opener(req, timeout=30):
+        body = req.data.decode("utf-8") if isinstance(req.data, (bytes, bytearray)) else str(req.data)
+        # Tight, honest text so we can assert material contribution.
+        if "findings brief" in body.lower() or "frozen paper snapshot" in body:
+            content = (
+                "Paper briefing, n=21 resolved (12 wins, 9 losses), paper P&L +$174.12. "
+                "Model Brier 0.302 is worse than the market 0.182, so the market is better calibrated. "
+                "Five-minute longshot: 500 markets, 34.6% hit rate vs 35.0c break-even, no edge found. "
+                "This is not financial advice."
+            )
+        else:
+            content = (
+                "Paper-only summary: n=21 resolved calls, 12 wins and 9 losses, "
+                "P&L $174.12 after fees. Market Brier is better. Not an edge."
+            )
+        return json.dumps({
+            "choices": [{"message": {"content": content}}],
+            "usage": {"prompt_tokens": 180, "completion_tokens": 70},
+        }).encode()
+
+    llm = XavaLLM(api_key="xk_test_not_real", spend_path=tmp_path / "s.json", spend_cap_usd=1.0, opener=opener)
+    result = run_demo(tmp_path / "out", llm=llm)
+    assert result["mode"] == "xava_entry"
+    assert "Xava Builders Challenge entry" in result["banner"]
+    assert "NOT the Xava" not in result["banner"]
+    assert result["cost_log"]["n_xava_calls"] == 3
+    assert result["cost_log"]["usd"] > 0
+    assert result["cost_log"]["usd"] < 1.0
+    assert result["cost_log"]["cap_usd"] == 1.0
+    findings = Path(result["findings_path"]).read_text(encoding="utf-8")
+    assert "Source: xava" in findings
+    assert "better calibrated" in findings.lower() or "0.182" in findings
+    assert "no edge" in findings.lower()
 
 
 def test_decide_and_run_once_offline(tmp_path: Path):

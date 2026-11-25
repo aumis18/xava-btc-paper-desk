@@ -24,7 +24,7 @@ from btcdesk.model import monte_carlo_p_up
 from btcdesk.rationale import write_daily_summary, write_rationale
 from btcdesk.scoreboard import build_scoreboard
 from btcdesk.spot import candle_close_at_or_before, fetch_candles_1m, fetch_spot
-from shared.xava_llm import XavaLLM
+from shared.xava_llm import XavaLLM, aggregate_usage, usage_record
 
 
 def run_once(
@@ -97,6 +97,7 @@ def run_once(
     rationale = write_rationale(decision_row, llm=llm)
     decision_row["rationale"] = rationale.text
     decision_row["rationale_source"] = rationale.source
+    decision_row["rationale_cost_usd"] = rationale.cost_usd
     ledger.append_call(data_dir, decision_row)
 
     settled = []
@@ -113,6 +114,14 @@ def run_once(
     state["last_run_at"] = ledger.iso(now)
     ledger.save_state(data_dir, state)
     summary = write_daily_summary(board, llm=llm)
+    cap = llm.cap_usd if llm is not None else rationale.cap_usd
+    cost_log = aggregate_usage(
+        [
+            usage_record(rationale, "btc_call_rationale"),
+            usage_record(summary, "btc_daily_summary"),
+        ],
+        cap_usd=cap,
+    )
     return {
         "snapshot": snapshot,
         "decision": decision_row,
@@ -121,6 +130,7 @@ def run_once(
         "state": state,
         "daily_summary": summary.text,
         "daily_summary_source": summary.source,
+        "cost_log": cost_log,
     }
 
 

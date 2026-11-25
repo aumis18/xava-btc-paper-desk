@@ -1,32 +1,35 @@
 {
+  "mode": "offline_fallback",
+  "banner": "MODE: offline template fallback. This is NOT the Xava Builders Challenge entry. The official entry uses Xava inference (model openai/gpt-5-nano at https://xavainf.com/v1) when XAVA_API_KEY is set.",
+  "as_of": "2026-11-24 6:05 PM MST",
   "scoreboard": {
-    "n_calls_logged": 13,
-    "n_open": 1,
-    "n_resolved": 9,
-    "n_wins": 6,
-    "n_losses": 3,
-    "n_skips": 3,
+    "n_resolved": 21,
+    "n_wins": 12,
+    "n_losses": 9,
+    "n_open": 0,
+    "n_skips": 199,
     "n_blocks": 0,
-    "paper_pnl_usd": 115.341164,
-    "fee_drag_usd": 8.155,
-    "model_brier": 0.20254444444444447,
-    "market_brier": 0.28253333333333336,
-    "model_log_score": -0.5931430726082443,
-    "market_log_score": -0.7588570885258638,
-    "avg_realized_edge": 0.18444444444444447,
+    "paper_pnl_usd": 174.119338,
+    "fee_drag_usd": 10.552579,
+    "model_brier": 0.3018252976190476,
+    "market_brier": 0.18238928571428573,
     "edge_test": {
       "status": "insufficient_n",
       "min_resolved_calls": 200,
       "interim_report_at": 25,
-      "n_resolved": 9,
+      "n_resolved": 21,
       "STOPPED_NO_EDGE": false,
-      "stop_reason": null,
-      "model_beats_market_brier": true
-    }
+      "model_beats_market_brier": false
+    },
+    "source": "frozen_paper_findings",
+    "as_of": "2026-11-24 6:05 PM MST"
   },
-  "daily_summary": "Paper scoreboard, n=9 resolved calls (6 wins, 3 losses), 3 skips, paper P&L $115.34 after $8.15 in documented taker fees. Model Brier 0.203 is better than the market's 0.283 (lower is better) on these 9 resolved calls. Edge-test status: insufficient_n (9 of 200 resolved calls required). This is not evidence of an edge. No live bets were placed.",
-  "run_decision": {
-    "call_id": "464bfc72-1c78-4171-b513-2b54b48cefe7",
+  "daily_summary": "Paper scoreboard, n=21 resolved calls (12 wins, 9 losses), 199 skips, paper P&L $174.12 after $10.55 in documented taker fees. Model Brier 0.302 is worse than the market's 0.182 (lower is better) on these 21 resolved calls. Edge-test status: insufficient_n (21 of 200 resolved calls required). This is not evidence of an edge. No live bets were placed. As of 2026-11-24 6:05 PM MST.",
+  "daily_summary_source": "template",
+  "findings_brief": "Honest paper briefing as of 2026-11-24 6:05 PM MST. 15-minute desk: 21 resolved calls (12 wins, 9 losses), paper P&L $174.12 after $10.55 in logged fees. Model Brier 0.302 is worse than the market's 0.182 (lower is better), so the market is better calibrated on this sample. Edge-test status: insufficient_n (21 of 200 resolved calls required). Positive paper P&L is not evidence of an edge. A 2026-11-20 9:08 AM MST CALL_UP at 19\u00a2 paid $148.83 and accounts for most of that P&L. On 2026-11-24 4:11 PM MST the model put P(Up) at 6.0% against a 72.5\u00a2 Up market and lost $35.22 when the outcome was Up. Five-minute longshot (trade_first_touch, 500 markets): hit rate 34.6% versus 32.8\u00a2 implied and a 35.0\u00a2 break-even, paper P&L $-19.11 after $578.87 in fees. Verdict: no edge. No live bets were placed.",
+  "findings_source": "template",
+  "live_decision": {
+    "call_id": "c1578422-e5b9-4006-bea0-56af6ab74512",
     "kind": "live",
     "slug": "btc-updown-15m-1795507200",
     "window_ts": 1795507200,
@@ -75,6 +78,124 @@
     },
     "rationale": "Paper-only decision: CALL_DOWN. Bootstrap model P(Up)=17.2%. Market implied P(Up)=72.0%. Entry ask 30.0\u00a2 on a $35 paper ticket. Estimated edge after the documented taker fee (shares \u00d7 0.05 \u00d7 p \u00d7 (1-p)) and a 1\u00a2 buffer: 50.7\u00a2. Reasons: edge_down. This is not a live order and not a claim of edge.",
     "rationale_source": "template",
-    "logged_at": "2026-11-24T03:57:07.323739+00:00"
-  }
+    "rationale_cost_usd": 0.0,
+    "logged_at": "2026-11-25T02:30:41.182522+00:00"
+  },
+  "cost_log": {
+    "n_calls": 3,
+    "n_xava_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "usd": 0.0,
+    "spent_usd": 0.0,
+    "cap_usd": 1.0,
+    "remaining_usd": 1.0,
+    "calls": [
+      {
+        "purpose": "btc_call_rationale",
+        "source": "template",
+        "model": null,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0.0,
+        "error": null,
+        "spent_usd": 0.0,
+        "cap_usd": 1.0
+      },
+      {
+        "purpose": "btc_daily_summary",
+        "source": "template",
+        "model": null,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0.0,
+        "error": null,
+        "spent_usd": 0.0,
+        "cap_usd": 1.0
+      },
+      {
+        "purpose": "btc_findings_brief",
+        "source": "template",
+        "model": null,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 0.0,
+        "error": null,
+        "spent_usd": 0.0,
+        "cap_usd": 1.0
+      }
+    ]
+  },
+  "findings_snapshot": {
+    "as_of": "2026-11-24 6:05 PM MST",
+    "timezone": "America/Creston",
+    "disclaimer": "Frozen paper snapshot for the Xava Builders Challenge demo. Paper only: no wallets, keys, or live bets. Not a claim of edge. The 15-minute totals are the running paper desk's logged scoreboard as of this timestamp. The challenge software itself prices fees with Polymarket's documented taker formula fee = shares * 0.05 * p * (1-p).",
+    "fifteen_minute": {
+      "market": "Polymarket btc-updown-15m",
+      "n_resolved": 21,
+      "n_wins": 12,
+      "n_losses": 9,
+      "n_open": 0,
+      "n_skips": 199,
+      "n_blocks": 0,
+      "paper_pnl_usd": 174.119338,
+      "fee_drag_usd": 10.552579,
+      "model_brier": 0.3018252976190476,
+      "market_brier": 0.18238928571428573,
+      "position_size_usd": 35.0,
+      "edge_test": {
+        "status": "insufficient_n",
+        "min_resolved_calls": 200,
+        "interim_report_at": 25,
+        "n_resolved": 21,
+        "STOPPED_NO_EDGE": false,
+        "model_beats_market_brier": false
+      },
+      "examples": [
+        {
+          "label": "cheap_ask_win",
+          "decided_at": "2026-11-20 9:08 AM MST",
+          "decision": "CALL_UP",
+          "model_p_up": 0.3925,
+          "market_p_up": 0.325,
+          "entry_ask": 0.19,
+          "outcome": "Up",
+          "won": true,
+          "pnl_usd": 148.833471,
+          "fee_usd": 0.377055,
+          "note": "A 19-cent CALL_UP that paid about +$148.83, which is most of the still-positive paper P&L. That is not the same as being better calibrated than the market."
+        },
+        {
+          "label": "overconfident_loss",
+          "decided_at": "2026-11-24 4:11 PM MST",
+          "decision": "CALL_DOWN",
+          "model_p_up": 0.0605,
+          "market_p_up": 0.725,
+          "entry_ask": 0.1,
+          "outcome": "Up",
+          "won": false,
+          "pnl_usd": -35.2205,
+          "fee_usd": 0.2205,
+          "note": "Model was very confident in Down (P(Up) about 6%) against a 72.5-cent Up market and was wrong."
+        }
+      ]
+    },
+    "five_minute_longshot": {
+      "rule": "Buy the cheaper side when its price is 20-35 cents; hold to settlement. Fixed $35 paper stake.",
+      "variant": "trade_first_touch",
+      "entry_source": "data_api_v2_taker_buy_fill",
+      "n_markets": 500,
+      "hits": 173,
+      "hit_rate": 0.346,
+      "avg_implied": 0.328,
+      "break_even": 0.35,
+      "wilson_95": "0.306-0.389",
+      "paper_pnl_usd": -19.11,
+      "fees_usd": 578.87,
+      "verdict": "no edge",
+      "as_of": "2026-11-22 5:47 PM MST",
+      "note": "Hit rate 34.6% versus 32.8 cents implied and a 35.0-cent break-even after documented fees. Missing data was left missing."
+    }
+  },
+  "fixture_scoreboard_path": "/workspace/xava-challenge/btc_paper_desk/demo/fixture_scoreboard.md"
 }

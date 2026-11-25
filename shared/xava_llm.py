@@ -1,16 +1,20 @@
-"""Pluggable Xava chat client with a $0 deterministic fallback and a hard spend cap.
+"""Xava chat client (primary path) with a labeled offline template fallback.
 
-Xava's API is OpenAI-compatible:
+The official Xava Builders Challenge entry uses this client against the
+OpenAI-compatible API:
 
 - Base URL: https://xavainf.com/v1
 - Auth:     Authorization: Bearer <key>
 - Chat:     POST /v1/chat/completions
 - Catalog:  GET  /v1/models  (public, no key)
 
-A request is made ONLY when the environment variable XAVA_API_KEY is set
-and non-empty. Otherwise every call returns a caller-supplied template and
-costs $0. The spend cap defaults to $1 and is clamped so it can never exceed
-$10, even if a larger value is configured.
+A request is made ONLY when XAVA_API_KEY is set and non-empty. Otherwise
+every call returns a caller-supplied template at $0. That template path is
+an offline fallback only; it is not the challenge entry.
+
+The spend cap defaults to $1 and is clamped so it can never exceed $10,
+even if a larger value is configured. Every successful Xava call is
+appended to a local spend ledger (never stores the API key).
 """
 
 from __future__ import annotations
@@ -220,7 +224,7 @@ class SpendLedger:
 
 
 class XavaLLM:
-    """Chat completions against Xava, or a deterministic template if no key / cap hit."""
+    """Chat completions against Xava (primary), or a deterministic template fallback."""
 
     def __init__(
         self,
@@ -295,6 +299,7 @@ class XavaLLM:
                 {"role": "user", "content": user},
             ],
             "temperature": 0,
+            "max_tokens": max(1, int(expected_output_tokens)),
         }
         body = json.dumps(payload).encode("utf-8")
         url = f"{self.base_url}/chat/completions"
@@ -366,3 +371,58 @@ class XavaLLM:
             spent_usd=new_spent,
             cap_usd=cap,
         )
+
+def usage_record(result: LLMResult, purpose: str) -> dict[str, Any]:
+    """One per-call cost row for logs and the demo spend report."""
+    return {
+        "purpose": purpose,
+        "source": result.source,
+        "model": result.model,
+        "input_tokens": int(result.input_tokens or 0),
+        "output_tokens": int(result.output_tokens or 0),
+        "cost_usd": round(float(result.cost_usd or 0.0), 8),
+        "error": result.error,
+        "spent_usd": result.spent_usd,
+        "cap_usd": result.cap_usd,
+    }
+
+
+def aggregate_usage(records: list[dict[str, Any]], *, cap_usd: float = DEFAULT_SPEND_CAP_USD) -> dict[str, Any]:
+    """Sum a list of usage_record rows. Does not call the API."""
+    total_usd = round(sum(float(r.get("cost_usd") or 0.0) for r in records), 8)
+    spent_end = 0.0
+    for r in records:
+        if r.get("spent_usd") is not None:
+            spent_end = float(r["spent_usd"])
+    cap = float(cap_usd)
+    if records and records[-1].get("cap_usd") is not None:
+        cap = float(records[-1]["cap_usd"])
+    return {
+        "n_calls": len(records),
+        "n_xava_calls": sum(1 for r in records if r.get("source") == "xava"),
+        "input_tokens": sum(int(r.get("input_tokens") or 0) for r in records),
+        "output_tokens": sum(int(r.get("output_tokens") or 0) for r in records),
+        "usd": total_usd,
+        "spent_usd": spent_end,
+        "cap_usd": cap,
+        "remaining_usd": round(max(0.0, cap - (spent_end or total_usd)), 8),
+        "calls": records,
+    }
+
+
+def format_cost_log(usage: dict[str, Any]) -> str:
+    lines = [
+        "Xava cost log (paper entry; no request is implied by this printout alone):",
+        f"  calls={usage.get('n_calls')} xava={usage.get('n_xava_calls')} "
+        f"input_tokens={usage.get('input_tokens')} output_tokens={usage.get('output_tokens')} "
+        f"usd=${usage.get('usd'):.8f} cap=${float(usage.get('cap_usd') or 0):.2f} "
+        f"remaining=${float(usage.get('remaining_usd') or 0):.8f}",
+    ]
+    for row in usage.get("calls") or []:
+        lines.append(
+            f"  - {row.get('purpose')} source={row.get('source')} "
+            f"in={row.get('input_tokens')} out={row.get('output_tokens')} "
+            f"usd=${float(row.get('cost_usd') or 0):.8f}"
+            + (f" error={row.get('error')}" if row.get("error") else "")
+        )
+    return "\n".join(lines) + "\n"

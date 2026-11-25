@@ -1,5 +1,5 @@
 {
-  "call_id": "464bfc72-1c78-4171-b513-2b54b48cefe7",
+  "call_id": "c1578422-e5b9-4006-bea0-56af6ab74512",
   "kind": "live",
   "slug": "btc-updown-15m-1795507200",
   "window_ts": 1795507200,
@@ -48,5 +48,6 @@
   },
   "rationale": "Paper-only decision: CALL_DOWN. Bootstrap model P(Up)=17.2%. Market implied P(Up)=72.0%. Entry ask 30.0\u00a2 on a $35 paper ticket. Estimated edge after the documented taker fee (shares \u00d7 0.05 \u00d7 p \u00d7 (1-p)) and a 1\u00a2 buffer: 50.7\u00a2. Reasons: edge_down. This is not a live order and not a claim of edge.",
   "rationale_source": "template",
-  "logged_at": "2026-11-24T03:57:07.323739+00:00"
+  "rationale_cost_usd": 0.0,
+  "logged_at": "2026-11-25T02:30:41.182522+00:00"
 }

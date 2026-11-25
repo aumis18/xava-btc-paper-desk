@@ -1,5 +1,8 @@
 # Horse-picks summarizer
 
+> **Not the Xava Builders Challenge entry.** One entry per person was allowed; the BTC paper desk was chosen. This folder remains as leftover research software.
+
+
 Paper-only helper for locking $2 win picks from a race card and a generic
 NYRA handicapping rulebook. It does not log into a betting account, and it
 does not place bets.

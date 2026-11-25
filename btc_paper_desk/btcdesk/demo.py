@@ -1,4 +1,4 @@
-"""Offline $0 demo: fixture markets, template rationales, honest scoreboard."""
+"""Official BTC paper-desk demo: Xava is the entry path; templates are a labeled fallback."""
 
 from __future__ import annotations
 
@@ -11,11 +11,20 @@ from btcdesk import ledger
 from btcdesk.config import merge_config
 from btcdesk.fees import paper_pnl
 from btcdesk.httputil import HttpResult
-from btcdesk.rationale import write_daily_summary, write_rationale
-from btcdesk.report import write_report
+from btcdesk.rationale import (
+    findings_to_board,
+    load_findings_snapshot,
+    mode_banner,
+    mode_name,
+    template_rationale,
+    write_daily_summary,
+    write_findings_brief,
+    write_rationale,
+)
+from btcdesk.report import format_scoreboard_md, write_report
 from btcdesk.runner import decide
 from btcdesk.scoreboard import build_scoreboard
-from shared.xava_llm import XavaLLM
+from shared.xava_llm import XavaLLM, aggregate_usage, format_cost_log, usage_record
 
 
 def _call(
@@ -107,8 +116,32 @@ def _rising_closes(n: int = 60, start: float = 60000.0) -> tuple[list[float], li
     return closes, times
 
 
-def run_demo(out_dir: Path, *, llm: XavaLLM | None = None) -> dict[str, Any]:
-    """Write demo ledgers, rationales, and a scoreboard. Uses templates unless a test injects an LLM."""
+def _demo_client(out_dir: Path, *, offline: bool, llm: XavaLLM | None) -> XavaLLM:
+    if llm is not None:
+        return llm
+    spend_path = Path(out_dir) / "xava_spend.json"
+    if offline:
+        return XavaLLM(api_key="", spend_path=spend_path)
+    return XavaLLM(spend_path=spend_path)
+
+
+def run_demo(
+    out_dir: Path,
+    *,
+    llm: XavaLLM | None = None,
+    offline: bool = False,
+    findings_path: Path | None = None,
+) -> dict[str, Any]:
+    """Run the official demo.
+
+    When XAVA_API_KEY is set (and offline is False), Xava writes the live-call
+    rationale, the frozen 21-call scoreboard summary, and the findings brief.
+    That is the challenge entry. Fixture-ledger rationales stay templated so a
+    demo does not spend 12 extra calls repeating the same form.
+
+    Without a key, or with offline=True, the same artifacts are filled from
+    templates and clearly labeled as NOT the challenge entry.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     data_dir = out_dir / "ledger"
@@ -118,22 +151,26 @@ def run_demo(out_dir: Path, *, llm: XavaLLM | None = None) -> dict[str, Any]:
                 p.unlink()
     data_dir.mkdir(parents=True, exist_ok=True)
 
+    client = _demo_client(out_dir, offline=offline, llm=llm)
+    # If the caller passed an LLM but also asked for offline, still honor the label
+    # based on whether that client would actually call Xava.
+    forced_offline = offline or not client.enabled
+    banner = mode_banner(client, offline=forced_offline)
+    mode = mode_name(client, offline=forced_offline)
+
     bu = merge_config()
     start = datetime(2026, 11, 23, 10, 0, tzinfo=timezone.utc)
     calls = build_fixture_calls(start)
-    client = llm or XavaLLM(api_key="")  # force free-mode templates for the committed demo
+    # Historical fixture rows: always templated (not the entry's Xava work).
     for c in calls:
-        r = write_rationale(c, llm=client)
-        c["rationale"] = r.text
-        c["rationale_source"] = r.source
+        c["rationale"] = template_rationale(c)
+        c["rationale_source"] = "template_fixture"
     ledger.save_calls(data_dir, calls)
 
     # One additional decide() on a fixture window to show the live path, still offline.
     now = start + timedelta(hours=22)
     window_ts = int(now.timestamp()) // 900 * 900
     end = datetime.fromtimestamp(window_ts + 900, tz=timezone.utc)
-    closes, times = _rising_closes()
-    # Spot below window open, several minutes remaining, cheap Down ask.
     window_open = 60100.0
     spot = 59850.0
     market = {
@@ -145,14 +182,11 @@ def run_demo(out_dir: Path, *, llm: XavaLLM | None = None) -> dict[str, Any]:
         "ask_up": 0.72,
         "ask_down": 0.30,
     }
-    # Seed candles so window_open is recovered: last candle before window_ts close ~= window_open
-    # times start at 1_700_000_000, which may not include window_ts. Inject matching times.
     lookback = 80
     open_times = [window_ts - 60 * (lookback - i) for i in range(lookback)]
     candle_closes = [window_open]
     for i in range(lookback - 1):
         candle_closes.append(candle_closes[-1] * (0.9996 if i % 2 == 0 else 0.9999))
-    # last close should be near spot
     candle_closes[-1] = spot
     spot_res = HttpResult(source="demo", status="ok", data={"price": spot, "venue": "fixture"})
     candles_res = HttpResult(
@@ -171,33 +205,128 @@ def run_demo(out_dir: Path, *, llm: XavaLLM | None = None) -> dict[str, Any]:
         slug=market["slug"],
         window_ts=window_ts,
     )
+    usage_rows: list[dict[str, Any]] = []
     r = write_rationale(live, llm=client)
     live["rationale"] = r.text
     live["rationale_source"] = r.source
-    # Keep the demo scoreboard on resolved fixtures only: mark this live row skipped-for-demo if still open.
-    # We still include it so the decide path is visible.
+    live["rationale_cost_usd"] = r.cost_usd
+    usage_rows.append(usage_record(r, "btc_call_rationale"))
     ledger.append_call(data_dir, live)
-    calls = ledger.load_calls(data_dir)
-    board = build_scoreboard(calls, edge_test_cfg=bu.get("edge_test") or {})
-    summary = write_daily_summary(board, llm=client)
-    md, js = write_report(data_dir, out_dir, edge_test_cfg=bu.get("edge_test") or {}, summary=summary.text, run={"decision": live})
-    summary_path = out_dir / "daily_summary.md"
-    summary_path.write_text(
-        "# Daily summary (template, $0)\n\n"
-        + summary.text
+    fixture_calls = ledger.load_calls(data_dir)
+    fixture_board = build_scoreboard(fixture_calls, edge_test_cfg=bu.get("edge_test") or {})
+
+    snapshot = load_findings_snapshot(findings_path)
+    paper_board = findings_to_board(snapshot)
+    summary = write_daily_summary(paper_board, llm=client)
+    usage_rows.append(usage_record(summary, "btc_daily_summary"))
+    findings = write_findings_brief(snapshot, llm=client)
+    usage_rows.append(usage_record(findings, "btc_findings_brief"))
+    cost_log = aggregate_usage(usage_rows, cap_usd=client.cap_usd)
+
+    # Headline scoreboard is the frozen 21-call paper desk (the entry result).
+    md_path = out_dir / "scoreboard.md"
+    json_path = out_dir / "scoreboard.json"
+    headline_md = (
+        banner
         + "\n\n"
-        + f"Rationale/summary source: {summary.source}. XAVA_API_KEY was not used.\n",
+        + format_scoreboard_md(paper_board, summary=summary.text)
+        + "\n## Findings brief\n\n"
+        + findings.text
+        + "\n"
+    )
+    md_path.write_text(headline_md, encoding="utf-8")
+    json_path.write_text(
+        json.dumps(
+            {
+                "mode": mode,
+                "banner": banner,
+                "as_of": snapshot.get("as_of"),
+                "scoreboard": paper_board,
+                "daily_summary": summary.text,
+                "daily_summary_source": summary.source,
+                "findings_brief": findings.text,
+                "findings_source": findings.source,
+                "live_decision": live,
+                "cost_log": cost_log,
+                "findings_snapshot": snapshot,
+            },
+            indent=2,
+            default=str,
+        )
+        + "\n",
         encoding="utf-8",
     )
-    # Also dump the live decision for inspection.
+
+    # Keep the fixture decide-path inspectable, separately labeled.
+    write_report(
+        data_dir,
+        out_dir,
+        edge_test_cfg=bu.get("edge_test") or {},
+        summary=f"{banner}\n\nFixture decide-path only (not the published 21-call paper scoreboard).\n",
+        run={"decision": live},
+    )
+    # write_report overwrites scoreboard.md / scoreboard.json — so write fixture
+    # copies, then restore the headline files.
+    fixture_md = out_dir / "fixture_scoreboard.md"
+    fixture_js = out_dir / "fixture_scoreboard.json"
+    (out_dir / "scoreboard.md").replace(fixture_md)
+    (out_dir / "scoreboard.json").replace(fixture_js)
+    md_path.write_text(headline_md, encoding="utf-8")
+    json_path.write_text(
+        json.dumps(
+            {
+                "mode": mode,
+                "banner": banner,
+                "as_of": snapshot.get("as_of"),
+                "scoreboard": paper_board,
+                "daily_summary": summary.text,
+                "daily_summary_source": summary.source,
+                "findings_brief": findings.text,
+                "findings_source": findings.source,
+                "live_decision": live,
+                "cost_log": cost_log,
+                "findings_snapshot": snapshot,
+                "fixture_scoreboard_path": str(fixture_md),
+            },
+            indent=2,
+            default=str,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    summary_path = out_dir / "daily_summary.md"
+    summary_path.write_text(
+        f"# Daily summary\n\n{banner}\n\n"
+        + summary.text
+        + "\n\n"
+        + f"Source: {summary.source}. Cost ${summary.cost_usd:.8f}.\n",
+        encoding="utf-8",
+    )
+    findings_path_out = out_dir / "findings.md"
+    findings_path_out.write_text(
+        f"# Findings brief\n\n{banner}\n\n"
+        + findings.text
+        + "\n\n"
+        + f"Source: {findings.source}. Cost ${findings.cost_usd:.8f}.\n",
+        encoding="utf-8",
+    )
     (out_dir / "live_decision.json").write_text(json.dumps(live, indent=2, default=str) + "\n", encoding="utf-8")
-    ledger.save_state(data_dir, {"STOPPED_NO_EDGE": False, "edge_test": board["edge_test"], "demo": True})
+    (out_dir / "cost_log.json").write_text(json.dumps(cost_log, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "cost_log.txt").write_text(format_cost_log(cost_log), encoding="utf-8")
+    ledger.save_state(data_dir, {"STOPPED_NO_EDGE": False, "edge_test": paper_board["edge_test"], "demo": True, "mode": mode})
     return {
-        "scoreboard": board,
+        "mode": mode,
+        "banner": banner,
+        "scoreboard": paper_board,
+        "fixture_scoreboard": fixture_board,
         "daily_summary": summary.text,
+        "findings_brief": findings.text,
         "live_decision": live,
+        "cost_log": cost_log,
         "summary_path": str(summary_path),
-        "scoreboard_path": str(md),
-        "json_path": str(js),
-        "n_calls": len(calls),
+        "findings_path": str(findings_path_out),
+        "scoreboard_path": str(md_path),
+        "json_path": str(json_path),
+        "n_calls": len(fixture_calls),
     }
