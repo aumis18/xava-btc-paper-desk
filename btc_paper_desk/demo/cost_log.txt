@@ -1,0 +1,5 @@
+Xava cost log (paper entry; no request is implied by this printout alone):
+  calls=3 xava=3 input_tokens=1424 output_tokens=9121 usd=$0.00371960 cap=$1.00 remaining=$0.99628040
+  - btc_call_rationale source=xava in=254 out=2915 usd=$0.00117870
+  - btc_daily_summary source=xava in=231 out=2599 usd=$0.00105115
+  - btc_findings_brief source=xava in=939 out=3607 usd=$0.00148975

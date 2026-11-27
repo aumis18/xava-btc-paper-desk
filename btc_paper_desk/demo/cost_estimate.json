@@ -1,0 +1,84 @@
+{
+  "model": "openai/gpt-5-nano",
+  "input_usd_per_1m": 0.05,
+  "output_usd_per_1m": 0.4,
+  "price_as_of": "2026-11-23",
+  "price_source": "https://xavainf.com/v1/models",
+  "spend_cap_usd": 1.0,
+  "max_spend_cap_usd": 10.0,
+  "demo_run": {
+    "scenario": "Official demo run: 1 live-decision rationale + 1 scoreboard summary of the frozen 21-call paper desk + 1 findings brief (15-minute scoreboard and 5-minute longshot). Dry-run only; no Xava request is sent.",
+    "model": "openai/gpt-5-nano",
+    "input_usd_per_1m": 0.05,
+    "output_usd_per_1m": 0.4,
+    "price_as_of": "2026-11-23",
+    "price_source": "https://xavainf.com/v1/models",
+    "n_calls": 3,
+    "input_tokens": 1604,
+    "output_tokens": 660,
+    "usd": 0.0003442,
+    "spend_cap_usd": 1.0,
+    "max_spend_cap_usd": 10.0,
+    "calls": [
+      {
+        "purpose": "btc_call_rationale",
+        "input_tokens": 255,
+        "output_tokens": 160,
+        "usd": 7.675e-05
+      },
+      {
+        "purpose": "btc_daily_summary",
+        "input_tokens": 324,
+        "output_tokens": 220,
+        "usd": 0.0001042
+      },
+      {
+        "purpose": "btc_findings_brief",
+        "input_tokens": 1025,
+        "output_tokens": 280,
+        "usd": 0.00016325
+      }
+    ],
+    "note": "List price only. No request is sent by this estimate. The official entry calls Xava only when XAVA_API_KEY is set, under a default $1 cap (hard max $10)."
+  },
+  "usd_per_run": 0.0003442,
+  "daily_ops": {
+    "scenario": "10 paper-call rationales + 1 daily summary per day",
+    "usd_per_run": 0.000923,
+    "usd_per_day": 0.000923,
+    "assumptions": {
+      "rationales": {
+        "model": "openai/gpt-5-nano",
+        "input_usd_per_1m": 0.05,
+        "output_usd_per_1m": 0.4,
+        "price_as_of": "2026-11-23",
+        "price_source": "https://xavainf.com/v1/models",
+        "calls_per_run": 10,
+        "runs_per_day": 1,
+        "input_tokens_per_call": 350,
+        "output_tokens_per_call": 160,
+        "usd_per_call": 8.15e-05,
+        "usd_per_run": 0.000815,
+        "usd_per_day": 0.000815,
+        "note": "List price only. No request is sent unless XAVA_API_KEY is set. Xava currently has no free chat inference; the cheapest catalog top-up is $5."
+      },
+      "daily_summary": {
+        "model": "openai/gpt-5-nano",
+        "input_usd_per_1m": 0.05,
+        "output_usd_per_1m": 0.4,
+        "price_as_of": "2026-11-23",
+        "price_source": "https://xavainf.com/v1/models",
+        "calls_per_run": 1,
+        "runs_per_day": 1,
+        "input_tokens_per_call": 400,
+        "output_tokens_per_call": 220,
+        "usd_per_call": 0.000108,
+        "usd_per_run": 0.000108,
+        "usd_per_day": 0.000108,
+        "note": "List price only. No request is sent unless XAVA_API_KEY is set. Xava currently has no free chat inference; the cheapest catalog top-up is $5."
+      }
+    }
+  },
+  "usd_per_day": 0.000923,
+  "note": "List price only. No request is sent by this estimate. The official entry calls Xava only when XAVA_API_KEY is set, under a default $1 cap (hard max $10)."
+}

@@ -1,0 +1,45 @@
+{
+  "n_calls": 3,
+  "n_xava_calls": 3,
+  "input_tokens": 1424,
+  "output_tokens": 9121,
+  "usd": 0.0037196,
+  "spent_usd": 0.0037196000000000004,
+  "cap_usd": 1.0,
+  "remaining_usd": 0.9962804,
+  "calls": [
+    {
+      "purpose": "btc_call_rationale",
+      "source": "xava",
+      "model": "openai/gpt-5-nano",
+      "input_tokens": 254,
+      "output_tokens": 2915,
+      "cost_usd": 0.0011787,
+      "error": null,
+      "spent_usd": 0.0011787000000000002,
+      "cap_usd": 1.0
+    },
+    {
+      "purpose": "btc_daily_summary",
+      "source": "xava",
+      "model": "openai/gpt-5-nano",
+      "input_tokens": 231,
+      "output_tokens": 2599,
+      "cost_usd": 0.00105115,
+      "error": null,
+      "spent_usd": 0.0022298500000000002,
+      "cap_usd": 1.0
+    },
+    {
+      "purpose": "btc_findings_brief",
+      "source": "xava",
+      "model": "openai/gpt-5-nano",
+      "input_tokens": 939,
+      "output_tokens": 3607,
+      "cost_usd": 0.00148975,
+      "error": null,
+      "spent_usd": 0.0037196000000000004,
+      "cap_usd": 1.0
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "STOPPED_NO_EDGE": false,
+  "edge_test": {
+    "status": "insufficient_n",
+    "min_resolved_calls": 200,
+    "interim_report_at": 25,
+    "n_resolved": 21,
+    "STOPPED_NO_EDGE": false,
+    "model_beats_market_brier": false
+  },
+  "demo": true,
+  "mode": "xava_entry",
+  "updated_at": "2026-11-25T03:57:34.219630+00:00"
+}
