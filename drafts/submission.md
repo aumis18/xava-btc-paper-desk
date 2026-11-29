@@ -1,9 +1,10 @@
 # Xava Builders Challenge — submission draft
 
-Not submitted. The $5 credit is on the account and the official demo has been
-run with `XAVA_API_KEY`. Remaining: record the demo video, publish a project
-link if the form needs one, and submit the form. Any X post stays in
-`drafts/x_posts.md` until approved.
+Not submitted and not posted. The $5 credit is on the account and the official
+demo has been run with `XAVA_API_KEY`. The public repo is
+https://github.com/aumis18/xava-btc-paper-desk. Remaining: record the demo
+video, then submit only after the form text and video are approved. Any X post
+stays in `drafts/x_posts.md` until approved.
 
 ## Title
 
@@ -15,11 +16,11 @@ This is a paper-only desk for Polymarket's 15-minute Bitcoin Up/Down markets. It
 
 Xava (openai/gpt-5-nano) writes each shown call's rationale, the daily scoreboard summary, and a findings brief. The model must state the sample size, compare model vs market Brier scores, and must not claim an edge before a 200-call test.
 
-On the frozen paper scoreboard (6:05 PM MST, 24 November 2026): 21 resolved calls, 12 wins and 9 losses, paper P&L +$174.12 after $10.55 in logged fees. The market is better calibrated than the model (Brier 0.182 vs 0.302). A separate 5-minute "longshot" test — buying the cheaper side at 20–35¢ across 500 markets — found no edge: a 34.6% hit rate versus 32.8¢ implied and a 35.0¢ break-even, paper −$19.11 after fees.
+A 28 November 2026 review found an entry-price bug: Gamma bestAsk and 1-bestBid were stale on fresh 15-minute markets, making CALL_UP entries about 15¢ too cheap on average. Restated over 32 resolved calls: 18 wins and 14 losses, paper P&L +$110.36 (displayed-price basis) to +$185.76 (last-trade basis), fees about $33. Model Brier 0.319 vs market 0.194, about 2.1 standard errors worse. On 29 November the desk was marked STOPPED_NO_EDGE. A quote-divergence guard exists on branch fix/btc-updown-entry-price and has not been promoted. A separate 5-minute longshot test on 500 markets also found no edge.
 
 The official demo uses three Xava calls under a $1 spend cap (challenge maximum $10). A template path exists only as an offline fallback and is not the entry.
 
-_(Word count: 205.)_
+_(Word count: 225.)_
 
 ## Models used
 
@@ -47,35 +48,36 @@ numbers or claiming an early edge.
 
 ## Demo video script (≤2 minutes)
 
-The official demo has already been run. Record from the committed `demo/` artifacts. Do not show the key on screen.
+The official demo has already been run. Record from the committed `demo/`
+artifacts, and show the correction note on the scoreboard so the restated
+result is visible. Do not show the key on screen.
 
-1. **0:00–0:20 — What it is.**  
+1. **0:00–0:20 — What it is.**
    "This is a paper-only desk for 15-minute Bitcoin Up/Down markets. Public Polymarket prices and BTC candles only. No wallet, no keys, no live bets. Decisions are CALL_UP, CALL_DOWN, or SKIP, never BUY. Size is a flat $35."
 
-2. **0:20–0:40 — Budget first.**  
+2. **0:20–0:40 — Budget first.**
    Open `btc_paper_desk/demo/cost_log.json`. "Three Xava calls, 1,424 input and 9,121 output tokens, $0.00372 at list price, under a $1 cap. Most of the output tokens are the model's reasoning."
 
-3. **0:40–1:10 — Official demo.**  
+3. **0:40–1:05 — Official demo.**
    Show the banner `MODE: Xava Builders Challenge entry`. Open the live paper decision and the Xava-written rationale. Say the model explains the call; it does not place it.
 
-4. **1:10–1:40 — Honest scoreboard.**  
-   Open `demo/scoreboard.md` and `demo/findings.md`. "21 resolved paper calls, 12 wins and 9 losses, paper P&L +$174.12 after fees. The market's Brier of 0.182 is better than the model's 0.302, so the market is better calibrated. This is not an edge. The test needs 200 resolved calls."
+4. **1:05–1:40 — Honest scoreboard and the stop.**
+   Open `demo/scoreboard.md` and `demo/findings.md`, including the correction note. "A November 28 review found a stale entry-price bug: Gamma bestAsk and 1-bestBid were stale on fresh 15-minute markets, so CALL_UP entries averaged about 15 cents too cheap. Restated over 32 resolved calls: 18 wins and 14 losses, paper P&L plus $110.36 on displayed prices to plus $185.76 on last trades, fees about $33. The model's Brier of 0.319 is about 2.1 standard errors worse than the market's 0.194. On November 29 the desk was marked STOPPED_NO_EDGE."
 
-5. **1:40–2:00 — Longshot and spend.**  
-   "A separate 5-minute longshot test on 500 markets — buy the cheaper side at 20 to 35 cents — had a 34.6% hit rate against a 35-cent break-even. No edge found." Point again at the $0.00372 spend, still far under $1. End on: "Paper only. I would rather report no edge than overclaim."
+5. **1:40–2:00 — Longshot, spend, close.**
+   "A separate 5-minute longshot test on 500 markets — buy the cheaper side at 20 to 35 cents — also found no edge." Point again at the $0.00372 spend, still far under $1. End on: "Paper only. It caught its own pricing bug and stopped itself. I would rather report no edge than overclaim."
 
 ## Project link
 
-Leave blank until the repo is published (currently local only). If the
-challenge requires a public GitHub (or similar) link, publish this repository
-without `.env` or any API key, then paste the URL here.
+https://github.com/aumis18/xava-btc-paper-desk
 
-## Remaining steps
+## Remaining steps (nothing is submitted or posted until approved)
 
 Done: $5 credit, API key, official `python3 -m btcdesk demo` from the repo root
-with three `source=xava` rows and MODE set from those sources.
+with three `source=xava` rows and MODE set from those sources, and the public
+GitHub repo.
 
 1. Record the ≤2-minute demo video from the script above, without the key on screen.
-2. Publish a project link if the form requires one (public GitHub is fine; no secrets).
-3. Submit title, description, models, project link, and video on the challenge form.
+2. Sign in at https://xavainf.com/builders-challenge and read the official guidelines. The public page does not list the form fields or how the video must be hosted; those appear after sign-in.
+3. Fill the challenge form from this draft (title, description, models, budget if asked, project link, and video) and submit only after approval.
 4. Any X post tagging @XavaInference stays a draft in `drafts/x_posts.md` until it is approved.

@@ -2,6 +2,8 @@
 
 MODE: Xava Builders Challenge entry. Inference via openai/gpt-5-nano at https://xavainf.com/v1. Spend cap $1.00 (hard max $10.00). Paper only; no keys, wallets, or live bets.
 
+**Correction (29 November 2026).** The figures below are the official demo's frozen snapshot from 24 November 2026 (21 resolved, 12 wins and 9 losses, paper P&L +$174.12 after $10.55 in logged fees; model Brier 0.302 vs market 0.182). A 28 November review found those results were inflated by a stale entry-price bug: Gamma `bestAsk` (Up) and `1 - bestBid` (Down) were stale on fresh 15-minute markets, making CALL_UP entries about 15¢ too cheap on average. The official Xava-written text has **not** been regenerated. Restated final result over 32 resolved calls, with the desk marked `STOPPED_NO_EDGE` on 29 November 2026: **18 wins and 14 losses**; paper P&L **+$110.36** (displayed-price / Gamma outcomePrices basis) to **+$185.76** (last-trade / CLOB basis); fees about **$33**. Model Brier **0.319** vs market **0.194**, about 2.1 standard errors worse. A quote-divergence guard exists on branch `fix/btc-updown-entry-price` and has not been promoted.
+
 Honest findings brief (paper-only; no wallets, keys, or live bets). Snapshot as of 2026-11-24 6:05 PM MST.
 
 15-minute market: Polymarket btc-updown-15m.

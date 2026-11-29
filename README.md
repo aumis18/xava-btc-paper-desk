@@ -36,9 +36,13 @@ python3 -m btcdesk demo
 python3 -m pytest
 ```
 
-`demo` has Xava write a live paper-call rationale, a summary of the frozen
+`demo` has Xava write a live paper-call rationale, a summary of the then-frozen
 21-call scoreboard, and a findings brief that also covers the 5-minute
-longshot no-edge result. A committed dry-run of the token/USD estimate lives
+longshot no-edge result.
+
+**Correction (29 November 2026).** The figures in those committed demo files are the official demo's frozen snapshot from 24 November 2026 (21 resolved, 12 wins and 9 losses, paper P&L +$174.12 after $10.55 in logged fees; model Brier 0.302 vs market 0.182). A 28 November review found those results were inflated by a stale entry-price bug: Gamma `bestAsk` (Up) and `1 - bestBid` (Down) were stale on fresh 15-minute markets, making CALL_UP entries about 15¢ too cheap on average. The official Xava-written text has **not** been regenerated. Restated final result over 32 resolved calls, with the desk marked `STOPPED_NO_EDGE` on 29 November 2026: **18 wins and 14 losses**; paper P&L **+$110.36** (displayed-price / Gamma outcomePrices basis) to **+$185.76** (last-trade / CLOB basis); fees about **$33**. Model Brier **0.319** vs market **0.194**, about 2.1 standard errors worse. A quote-divergence guard exists on branch `fix/btc-updown-entry-price` and has not been promoted.
+
+A committed dry-run of the token/USD estimate lives
 at [`btc_paper_desk/demo/cost_estimate.json`](btc_paper_desk/demo/cost_estimate.json).
 
 ## Offline fallback (not the entry)
